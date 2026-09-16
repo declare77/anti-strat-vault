@@ -557,7 +557,11 @@ h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
 }
 .draw-tool-btn:hover{color:var(--text); background:var(--bg-card-hover);}
 .draw-tool-btn.active{color:#0F1923; background:var(--accent); border-color:var(--accent);}
-.draw-thickness{display:flex; align-items:center; gap:8px; flex:1 1 110px; min-width:110px;}
+/* Was flex:1 1 110px/min-width:110px — at most toolbar widths that let the
+   slider stretch out far past what a thumb actually needs to grab, which is
+   exactly the space the line tool (added alongside this) needed. Still
+   comfortably draggable at ~70-90px. */
+.draw-thickness{display:flex; align-items:center; gap:6px; flex:0 1 78px; min-width:64px;}
 .draw-thickness input[type=range]{
   flex:1; accent-color:var(--accent); height:4px; cursor:pointer;
 }
@@ -745,6 +749,67 @@ h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
   opacity:.9;
 }
 
+/* ---------- ANNOTATION LINES ----------
+   A line is stored as a center point (cx,cy) and one edge point (ex,ey);
+   the actual segment runs from the reflection of the edge through the
+   center out to the edge itself, so the center is always the true
+   midpoint. Two handles edit it: dragging the center (a filled dot)
+   translates the whole line and can delete it (X button, or drag it off
+   the map — same convention as agent/ability markers); dragging the edge
+   (a hollow dot) only ever changes the edge point, so the center never
+   moves — it spins/resizes around a fixed pivot. */
+.mp-lines-layer{position:absolute; inset:0; pointer-events:none;}
+.line-segment{
+  position:absolute;
+  height:3px; margin-top:-1.5px;
+  background:#3ECF6B;
+  border-radius:2px;
+  transform-origin:0 50%;
+  box-shadow:0 1px 3px rgba(0,0,0,.4);
+  pointer-events:none;
+}
+.line-handle{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  cursor:grab;
+  pointer-events:auto;
+  touch-action:none;
+}
+.line-handle.dragging{cursor:grabbing; z-index:6;}
+.line-handle-center{
+  width:22px; height:22px;
+  background:#3ECF6B;
+  border:2px solid #0F1923;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);
+  transition:opacity .1s, filter .1s;
+}
+/* Dragged clear of the map — about to be deleted on release, same
+   will-delete convention as agent/ability markers. */
+.line-handle-center.will-delete{background:var(--accent); border-color:var(--accent); filter:none;}
+.line-handle-edge{
+  width:14px; height:14px;
+  background:#0F1923;
+  border:2px solid #3ECF6B;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);
+}
+/* Sized/offset so it never overlaps the handle's own center — at
+   agent-marker-remove's proportions (15px X on a ~40px marker) the X would
+   cover more than half of this much smaller 22px handle, silently eating
+   its own drag target (a click meant to start dragging would land on the
+   X instead). Kept small and pushed to the corner to leave the center
+   clear. */
+.line-handle-remove{
+  position:absolute; top:-4px; right:-4px; width:12px; height:12px;
+  border-radius:50%; background:var(--bg-raised); border:1px solid var(--border-strong);
+  color:var(--text-faint); padding:0;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; opacity:0; transition:opacity .12s;
+}
+.line-handle-center:hover .line-handle-remove, .line-handle-center:focus-within .line-handle-remove{opacity:1;}
+.line-handle-center.will-delete .line-handle-remove{opacity:1; background:var(--accent); border-color:var(--accent); color:#0F1923;}
+.line-handle-remove:hover{color:var(--accent); border-color:var(--accent);}
+
 @media (pointer:coarse){
   /* Hover-to-reveal doesn't work with touch, but keeping the remove-X
      always visible instead just permanently covers part of the agent
@@ -753,6 +818,9 @@ h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
      the X entirely here rather than showing it. */
   .agent-marker-remove{display:none;}
   .ability-marker-remove{display:none;}
+  .line-handle-remove{display:none;}
+  .line-handle-center{width:26px; height:26px;}
+  .line-handle-edge{width:20px; height:20px;}
   /* Marker diameter on touch devices is handled in JS (agentMarkerDiameter's
      coarse-pointer branch), not here. */
   /* Hover-to-reveal controls don't work with touch, so keep them
@@ -1312,6 +1380,20 @@ function renderSnapshotCanvas(canvas, snapshot, minimapSrc){
     });
     ctx.globalCompositeOperation = 'source-over';
 
+    // Annotation lines draw under the agent/ability markers below, same
+    // stacking as the live editable view.
+    (snapshot.lines || []).forEach(function(ln){
+      var ax = (2*ln.cx - ln.ex) * w, ay = (2*ln.cy - ln.ey) * h;
+      var bx = ln.ex * w, by = ln.ey * h;
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.lineWidth = Math.max(2, 3 * (w / DRAW_REF_W));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    });
+
     var markers = snapshot.agents || [];
     var abilityMarkers = snapshot.abilities || [];
     // Both icon sets load in parallel (not one chained after the other) so
@@ -1387,6 +1469,10 @@ function slotLabel(cat, idx){ return cat.slotWord + ' ' + (idx+1); }
 
 var DRAW_COLORS = ['#FF4655', '#3ECF6B', '#4FA3FF', '#FFD447']; // red, green, blue, yellow
 var DRAW_REF_W = 1000; // reference width strokes are recorded against
+// Annotation lines (distinct from freehand strokes) are always this color —
+// there's no palette for them, so it's a constant rather than part of
+// drawTool.
+var LINE_COLOR = '#3ECF6B';
 
 // Agent marker diameter as a fraction of the frame's *current* rendered
 // width, clamped to sane bounds. This is deliberately proportional (not a
@@ -1416,6 +1502,9 @@ var drawTool = { color: DRAW_COLORS[0], width: 5, mode: 'draw' };
 var ICON_ERASER = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M16 3l5 5-9.5 9.5H6L3 14.5 16 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 21h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
 var ICON_UNDO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 10a9 9 0 1 1 2.6 6.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 4v6h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var ICON_CLEAR = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6L11.5 4" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+// A diagonal line with a dot at its midpoint — echoes the actual line
+// tool's own center handle, so the button reads as "place one of these".
+var ICON_LINE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 20L20 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/></svg>';
 
 function buildDrawToolbarHTML(){
   var swatches = DRAW_COLORS.map(function(c){
@@ -1426,6 +1515,7 @@ function buildDrawToolbarHTML(){
     '<div class="draw-toolbar">' +
       '<div class="draw-colors">' + swatches + '</div>' +
       '<button class="draw-tool-btn' + (drawTool.mode==='erase'?' active':'') + '" data-tool="erase" title="Eraser" aria-label="Eraser">' + ICON_ERASER + '</button>' +
+      '<button class="draw-tool-btn' + (drawTool.mode==='line'?' active':'') + '" data-tool="line" title="Add a line — drag to draw it, then drag its center to move or its outer dot to rotate" aria-label="Add line">' + ICON_LINE + '</button>' +
       '<div class="draw-thickness"><input type="range" min="2" max="20" value="' + drawTool.width + '" class="draw-width-slider"><span class="draw-width-readout">' + drawTool.width + 'px</span></div>' +
       '<button class="draw-tool-btn" data-tool="undo" title="Undo last stroke" aria-label="Undo last stroke">' + ICON_UNDO + '</button>' +
       '<button class="draw-tool-btn" data-tool="clear" title="Clear drawing" aria-label="Clear all drawing">' + ICON_CLEAR + '</button>' +
@@ -1475,6 +1565,14 @@ function setupDrawing(root){
   var cssW = 0, cssH = 0;
   var isDrawing = false;
   var current = null;
+  // Line creation (drawTool.mode==='line') is a separate gesture from a
+  // freehand stroke: only a start/end pair is tracked (no point list), and
+  // it's painted straight onto the canvas as a live rubber-band preview —
+  // exactly like `current` above — until release, when it becomes a real,
+  // permanent, draggable/rotatable line (see linesList/renderLines further
+  // down) instead of canvas ink.
+  var isPlacingLine = false;
+  var currentLine = null; // {a:[x,y], b:[x,y]}
 
   function strokes(){
     if (!mapData) return [];
@@ -1509,6 +1607,16 @@ function setupDrawing(root){
     // this map's view shows the pen moving live instead of only jumping
     // once the stroke is finished.
     liveIncomingStrokes.forEach(paintStroke);
+    if (currentLine){
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.lineWidth = Math.max(2, 3 * (cssW / DRAW_REF_W));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(currentLine.a[0]*cssW, currentLine.a[1]*cssH);
+      ctx.lineTo(currentLine.b[0]*cssW, currentLine.b[1]*cssH);
+      ctx.stroke();
+    }
   }
 
   function resize(){
@@ -1574,6 +1682,38 @@ function setupDrawing(root){
     pushLiveStroke(null); // the real stroke is committed now — clear our live preview
   }
 
+  // Finalizes a line placement gesture (drawTool.mode==='line'): turns the
+  // rubber-band a->b preview into a real line object — center = the
+  // midpoint, edge = the release point b (so the opposite end is exactly
+  // the reflection of the edge through the center, keeping that invariant
+  // true from the moment the line is born). A drag too short to have been
+  // deliberate (an accidental tap) is discarded rather than leaving a
+  // zero-length line nobody can see or grab.
+  function endLinePlacement(){
+    if (!isPlacingLine) return;
+    isPlacingLine = false;
+    var madeOne = false;
+    if (currentLine){
+      var a = currentLine.a, b = currentLine.b;
+      if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 0.012){
+        linesList().push({
+          id: genId('line'),
+          cx: round4((a[0]+b[0])/2), cy: round4((a[1]+b[1])/2),
+          ex: round4(b[0]), ey: round4(b[1])
+        });
+        madeOne = true;
+      }
+    }
+    currentLine = null;
+    if (madeOne){
+      commitDrawChange();
+      refreshAllAgentViews(); // renderLines is registered alongside renderMarkers — see below
+    } else if (pendingDrawSaves === 0){
+      isEditing = false;
+    }
+    redraw();
+  }
+
   canvas.addEventListener('pointerdown', function(e){
     if (e.button !== undefined && e.button !== 0) return;
     e.preventDefault();
@@ -1584,12 +1724,25 @@ function setupDrawing(root){
     if (!cssW || !cssH) resize();
     if (!cssW || !cssH) return; // still not laid out — nothing sane to draw yet
     if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch(err){} }
+    if (drawTool.mode === 'line'){
+      isPlacingLine = true;
+      isEditing = true;
+      var startPt = pointFromEvent(e);
+      currentLine = { a: startPt, b: startPt };
+      redraw();
+      return;
+    }
     isDrawing = true;
     isEditing = true;
     current = { color: drawTool.color, width: drawTool.width, mode: drawTool.mode, points: [pointFromEvent(e)] };
     redraw();
   });
   canvas.addEventListener('pointermove', function(e){
+    if (isPlacingLine && currentLine){
+      currentLine.b = pointFromEvent(e);
+      redraw();
+      return;
+    }
     if (!isDrawing || !current) return;
     var pt = pointFromEvent(e);
     var last = current.points[current.points.length - 1];
@@ -1599,13 +1752,17 @@ function setupDrawing(root){
       throttledPushLiveStroke();
     }
   });
-  canvas.addEventListener('pointerup', endStroke);
-  canvas.addEventListener('pointercancel', endStroke);
-  canvas.addEventListener('lostpointercapture', endStroke);
+  function canvasPointerUp(){
+    if (isPlacingLine) endLinePlacement(); else endStroke();
+  }
+  canvas.addEventListener('pointerup', canvasPointerUp);
+  canvas.addEventListener('pointercancel', canvasPointerUp);
+  canvas.addEventListener('lostpointercapture', canvasPointerUp);
   // Safety net: if the pointer is released outside the canvas and capture
-  // didn't take for some reason, the stroke must still be committed —
-  // otherwise it renders correctly until the next redraw, then vanishes.
-  var windowPointerUp = function(){ if (isDrawing) endStroke(); };
+  // didn't take for some reason, the stroke (or line) must still be
+  // committed — otherwise it renders correctly until the next redraw, then
+  // vanishes.
+  var windowPointerUp = function(){ if (isDrawing) endStroke(); else if (isPlacingLine) endLinePlacement(); };
   window.addEventListener('pointerup', windowPointerUp);
   window.addEventListener('blur', windowPointerUp);
 
@@ -1621,6 +1778,11 @@ function setupDrawing(root){
     drawTool.mode = 'erase';
     syncToolbarUI();
   });
+  var lineBtn = toolbar.querySelector('[data-tool="line"]');
+  lineBtn.addEventListener('click', function(){
+    drawTool.mode = 'line';
+    syncToolbarUI();
+  });
   toolbar.querySelector('[data-tool="undo"]').addEventListener('click', function(){
     strokes().pop();
     commitDrawChange();
@@ -1630,6 +1792,7 @@ function setupDrawing(root){
     if (mapData && mapData.drawing) mapData.drawing.strokes = [];
     if (mapData) mapData.agents = [];
     if (mapData) mapData.abilities = [];
+    if (mapData) mapData.lines = [];
     commitDrawChange();
     redraw();
     refreshAllAgentViews();
@@ -1645,6 +1808,7 @@ function setupDrawing(root){
       b.classList.toggle('active', drawTool.mode==='draw' && b.getAttribute('data-color')===drawTool.color);
     });
     eraseBtn.classList.toggle('active', drawTool.mode==='erase');
+    lineBtn.classList.toggle('active', drawTool.mode==='line');
   }
 
   window.addEventListener('resize', resize);
@@ -1659,6 +1823,13 @@ function setupDrawing(root){
   // out old ones).
   img.addEventListener('load', resize);
   resize();
+
+  /* ---------------- annotation lines ---------------- */
+  // Appended to `frame` before agentsLayer so agent/ability markers stack
+  // visually on top of lines, not under them.
+  var linesLayer = document.createElement('div');
+  linesLayer.className = 'mp-lines-layer';
+  frame.appendChild(linesLayer);
 
   /* ---------------- agent markers ---------------- */
   // Positions are stored as 0..1 fractions of the frame, same convention as
@@ -1911,8 +2082,166 @@ function setupDrawing(root){
     });
   }
 
+  /* ---------------- annotation lines ---------------- */
+  // A line is {id, cx, cy, ex, ey} — center + one edge point, both 0..1
+  // frame fractions. The rendered segment always runs from the edge to its
+  // reflection through the center, so cx/cy stays the true midpoint no
+  // matter how the edge has been dragged.
+  function linesList(){
+    if (!mapData) return [];
+    if (!Array.isArray(mapData.lines)) mapData.lines = [];
+    return mapData.lines;
+  }
+
+  function positionLineSegment(seg, ln){
+    var ax = 2*ln.cx - ln.ex, ay = 2*ln.cy - ln.ey;
+    var dx = ln.ex - ax, dy = ln.ey - ay;
+    var lenPct = Math.hypot(dx, dy) * 100;
+    var angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    seg.style.left = (ax*100) + '%';
+    seg.style.top = (ay*100) + '%';
+    seg.style.width = lenPct + '%';
+    seg.style.transform = 'rotate(' + angle + 'deg)';
+  }
+
+  // Repositions one line's DOM (segment + both handles) in place, without
+  // rebuilding the whole layer — used on every pointermove of a drag so
+  // dragging stays smooth even with several lines on the map.
+  function updateLineVisual(id){
+    var ln = linesList().filter(function(l){ return l.id===id; })[0];
+    if (!ln) return;
+    var seg = linesLayer.querySelector('.line-segment[data-line-id="' + id + '"]');
+    var centerEl = linesLayer.querySelector('.line-handle-center[data-line-id="' + id + '"]');
+    var edgeEl = linesLayer.querySelector('.line-handle-edge[data-line-id="' + id + '"]');
+    if (seg) positionLineSegment(seg, ln);
+    if (centerEl){ centerEl.style.left = (ln.cx*100)+'%'; centerEl.style.top = (ln.cy*100)+'%'; }
+    if (edgeEl){ edgeEl.style.left = (ln.ex*100)+'%'; edgeEl.style.top = (ln.ey*100)+'%'; }
+  }
+
+  function removeLineById(id){
+    var list = linesList();
+    var idx = -1;
+    for (var i=0;i<list.length;i++){ if (list[i].id===id){ idx = i; break; } }
+    if (idx > -1){ list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
+    return false;
+  }
+
+  // Dragging the CENTER handle translates the whole line (both the visible
+  // edge point and the implied opposite end move together, rigidly) and —
+  // like an agent/ability marker — can delete it: drag it clear of the map
+  // and let go, or use its X button.
+  function wireLineCenterDrag(el, id){
+    var dragging = false;
+    function move(e){
+      var rect = frame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var overF = overFrame(e);
+      el.classList.toggle('will-delete', !overF);
+      var x = clampPct((e.clientX - rect.left) / rect.width);
+      var y = clampPct((e.clientY - rect.top) / rect.height);
+      var rec = linesList().filter(function(l){ return l.id===id; })[0];
+      if (!rec) return;
+      var dx = x - rec.cx, dy = y - rec.cy;
+      rec.cx = round4(x); rec.cy = round4(y);
+      rec.ex = round4(clampPct(rec.ex + dx)); rec.ey = round4(clampPct(rec.ey + dy));
+      updateLineVisual(id);
+    }
+    el.addEventListener('pointerdown', function(e){
+      if (e.target.closest('.line-handle-remove')) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', function(e){ if (dragging) move(e); });
+    function finish(e, allowDelete){
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging', 'will-delete');
+      if (allowDelete && e && typeof e.clientX === 'number' && !overFrame(e)){
+        removeLineById(id);
+        return;
+      }
+      commitDrawChange();
+    }
+    el.addEventListener('pointerup', function(e){ finish(e, true); });
+    el.addEventListener('pointercancel', function(e){ finish(e, false); });
+    el.querySelector('.line-handle-remove').addEventListener('click', function(e){
+      e.stopPropagation();
+      removeLineById(id);
+    });
+  }
+
+  // Dragging the EDGE handle only ever moves the edge point itself — the
+  // center is never touched here, so the line spins (and can lengthen or
+  // shorten) around a pivot that stays exactly where it was.
+  function wireLineEdgeDrag(el, id){
+    var dragging = false;
+    function move(e){
+      var rect = frame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = clampPct((e.clientX - rect.left) / rect.width);
+      var y = clampPct((e.clientY - rect.top) / rect.height);
+      var rec = linesList().filter(function(l){ return l.id===id; })[0];
+      if (!rec) return;
+      rec.ex = round4(x); rec.ey = round4(y);
+      updateLineVisual(id);
+    }
+    el.addEventListener('pointerdown', function(e){
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', function(e){ if (dragging) move(e); });
+    function finish(){
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging');
+      commitDrawChange();
+    }
+    el.addEventListener('pointerup', finish);
+    el.addEventListener('pointercancel', finish);
+  }
+
+  function renderLines(){
+    linesLayer.innerHTML = '';
+    linesList().forEach(function(ln){
+      var seg = document.createElement('div');
+      seg.className = 'line-segment';
+      seg.setAttribute('data-line-id', ln.id);
+      positionLineSegment(seg, ln);
+      linesLayer.appendChild(seg);
+
+      var centerEl = document.createElement('div');
+      centerEl.className = 'line-handle line-handle-center';
+      centerEl.setAttribute('data-line-id', ln.id);
+      centerEl.style.left = (ln.cx*100) + '%';
+      centerEl.style.top = (ln.cy*100) + '%';
+      centerEl.innerHTML = '<button type="button" class="line-handle-remove" aria-label="Remove line" title="Remove line">' +
+        '<svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+      '</button>';
+      linesLayer.appendChild(centerEl);
+      wireLineCenterDrag(centerEl, ln.id);
+
+      var edgeEl = document.createElement('div');
+      edgeEl.className = 'line-handle line-handle-edge';
+      edgeEl.setAttribute('data-line-id', ln.id);
+      edgeEl.style.left = (ln.ex*100) + '%';
+      edgeEl.style.top = (ln.ey*100) + '%';
+      linesLayer.appendChild(edgeEl);
+      wireLineEdgeDrag(edgeEl, ln.id);
+    });
+  }
+
   renderMarkers();
   agentsRenderers.push(renderMarkers);
+  renderLines();
+  agentsRenderers.push(renderLines); // shared "refresh every overlay view" list — despite the name it's generic
 
   // Repaint both the live-preview stroke overlay and the live agent-drag
   // ghosts for this view — called whenever a new live update arrives from
@@ -2120,7 +2449,8 @@ function setupDrawing(root){
     return {
       strokes: JSON.parse(JSON.stringify(strokes())),
       agents: JSON.parse(JSON.stringify(agentsList())),
-      abilities: JSON.parse(JSON.stringify(abilitiesList()))
+      abilities: JSON.parse(JSON.stringify(abilitiesList())),
+      lines: JSON.parse(JSON.stringify(linesList()))
     };
   }
 
@@ -2174,7 +2504,7 @@ function emptyMapData(mapId){
   // Every category starts empty — the coach adds exactly as many strat
   // slots as they actually want via the "+ Add" card in each category.
   CATEGORIES.forEach(function(c){ categories[c.key] = []; });
-  return {mapId:mapId, categories:categories, drawing:{strokes:[]}, agents:[], abilities:[], updatedAt:null};
+  return {mapId:mapId, categories:categories, drawing:{strokes:[]}, agents:[], abilities:[], lines:[], updatedAt:null};
 }
 
 function normalizeMapData(mapId, raw){
@@ -2195,7 +2525,7 @@ function normalizeMapData(mapId, raw){
           notes: (e && e.notes) || '',
           image: (e && typeof e.image === 'string' && e.image) ? e.image : null,
           snapshot: (e && e.snapshot && Array.isArray(e.snapshot.strokes) && Array.isArray(e.snapshot.agents)) ?
-            { strokes: e.snapshot.strokes, agents: e.snapshot.agents, abilities: Array.isArray(e.snapshot.abilities) ? e.snapshot.abilities : [] } : null
+            { strokes: e.snapshot.strokes, agents: e.snapshot.agents, abilities: Array.isArray(e.snapshot.abilities) ? e.snapshot.abilities : [], lines: Array.isArray(e.snapshot.lines) ? e.snapshot.lines : [] } : null
         };
       });
     }
@@ -2220,6 +2550,17 @@ function normalizeMapData(mapId, raw){
         key: (a && a.key) || 'Q',
         x: (a && typeof a.x === 'number') ? Math.min(1, Math.max(0, a.x)) : 0.5,
         y: (a && typeof a.y === 'number') ? Math.min(1, Math.max(0, a.y)) : 0.5
+      };
+    });
+  }
+  if (Array.isArray(raw.lines)){
+    base.lines = raw.lines.map(function(l){
+      return {
+        id: (l && l.id) || genId('line'),
+        cx: (l && typeof l.cx === 'number') ? Math.min(1, Math.max(0, l.cx)) : 0.5,
+        cy: (l && typeof l.cy === 'number') ? Math.min(1, Math.max(0, l.cy)) : 0.5,
+        ex: (l && typeof l.ex === 'number') ? Math.min(1, Math.max(0, l.ex)) : 0.6,
+        ey: (l && typeof l.ey === 'number') ? Math.min(1, Math.max(0, l.ey)) : 0.5
       };
     });
   }
@@ -3393,6 +3734,7 @@ function flushSave(){
     drawing: mapData.drawing || {strokes:[]},
     agents: mapData.agents || [],
     abilities: mapData.abilities || [],
+    lines: mapData.lines || [],
     updatedAt: Date.now()
   };
   dirty = false;

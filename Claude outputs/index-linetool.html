@@ -1,0 +1,4138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anti-Strat Vault</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root{
+  --bg:#0F1923;
+  --bg-raised:#141F29;
+  --bg-card:#1B2733;
+  --bg-card-hover:#20303D;
+  --border:#293743;
+  --border-strong:#3B4C59;
+  --text:#ECE8E1;
+  --text-dim:#93A2AD;
+  --text-faint:#5C6C78;
+  --accent:#FF4655;
+  --accent-dim:#7A2530;
+  --accent-soft:rgba(255,70,85,.14);
+  --defense:#4FD1C5;
+  --defense-dim:#1E4643;
+  --defense-soft:rgba(79,209,197,.14);
+  --warn:#FFB454;
+  --grid-line:rgba(255,255,255,.018);
+  --font-display:'Rajdhani',sans-serif;
+  --font-body:'Inter',sans-serif;
+  --font-mono:'IBM Plex Mono',monospace;
+}
+
+[data-theme="light"]{
+  --bg:#F3F0E8;
+  --bg-raised:#FFFFFF;
+  --bg-card:#FFFFFF;
+  --bg-card-hover:#ECE6D8;
+  --border:#DED6C3;
+  --border-strong:#C2B8A2;
+  --text:#1B2733;
+  --text-dim:#57626C;
+  --text-faint:#828C96;
+  --accent:#E23A49;
+  --accent-dim:#B92E3B;
+  --accent-soft:rgba(226,58,73,.10);
+  --defense:#0E8F80;
+  --defense-dim:#0B6E63;
+  --defense-soft:rgba(14,143,128,.10);
+  --warn:#A66A0A;
+  --grid-line:rgba(27,39,51,.035);
+}
+
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  font-size:14px;
+  line-height:1.5;
+  background-image:
+    linear-gradient(var(--bg),var(--bg)),
+    repeating-linear-gradient(0deg, var(--grid-line) 0 1px, transparent 1px 42px),
+    repeating-linear-gradient(90deg, var(--grid-line) 0 1px, transparent 1px 42px);
+  transition:background-color .15s ease, color .15s ease;
+}
+::selection{background:var(--accent-soft); color:var(--text);}
+button{font:inherit;color:inherit;}
+input,textarea{font:inherit;color:inherit;}
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border-strong); border-radius:6px;}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
+
+.app{
+  display:grid;
+  grid-template-columns:260px 1fr;
+  min-height:100vh;
+}
+
+/* ---------- SIDEBAR ---------- */
+.sidebar{
+  background:var(--bg-raised);
+  border-right:1px solid var(--border);
+  display:flex;
+  flex-direction:column;
+  min-height:100vh;
+  padding:20px 0 14px;
+}
+.brand{
+  padding:0 18px 18px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:14px;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+.brand .kicker{
+  font-family:var(--font-mono);
+  font-size:10px;
+  letter-spacing:.14em;
+  color:var(--accent);
+  display:block;
+  margin-bottom:2px;
+}
+.brand .title{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:22px;
+  letter-spacing:.02em;
+  line-height:1.05;
+}
+.theme-toggle{
+  background:none;
+  border:1px solid var(--border-strong);
+  color:var(--text-dim);
+  width:30px;height:30px;flex:none;
+  border-radius:4px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  margin-top:1px;
+}
+.theme-toggle:hover{color:var(--text); background:var(--bg-card-hover); border-color:var(--accent-dim);}
+.theme-toggle .icon-moon{display:none;}
+[data-theme="light"] .theme-toggle .icon-sun{display:none;}
+[data-theme="light"] .theme-toggle .icon-moon{display:block;}
+
+.sidebar-section-label{
+  font-family:var(--font-mono);
+  font-size:10px;
+  letter-spacing:.12em;
+  color:var(--text-faint);
+  padding:0 18px;
+  margin-bottom:8px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+.add-team-btn{
+  background:none;
+  border:1px solid var(--border-strong);
+  color:var(--text-dim);
+  width:22px;height:22px;
+  border-radius:3px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  transition:.15s;
+}
+.add-team-btn:hover{border-color:var(--accent); color:var(--accent); background:var(--accent-soft);}
+
+.add-team-row{
+  padding:0 14px 10px;
+  display:flex;
+  gap:6px;
+}
+.add-team-row input{
+  flex:1;
+  min-width:0;
+  background:var(--bg-card);
+  border:1px solid var(--accent-dim);
+  color:var(--text);
+  padding:7px 9px;
+  border-radius:3px;
+  font-size:13px;
+}
+.add-team-row input:focus{border-color:var(--accent);}
+.add-team-submit{
+  flex:none;
+  width:30px;
+  background:var(--accent);
+  border:1px solid var(--accent);
+  color:#0F1923;
+  border-radius:3px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+}
+.add-team-submit:hover{background:#ff5b68; border-color:#ff5b68;}
+.add-team-submit:disabled{opacity:.4; cursor:default; background:var(--accent); border-color:var(--accent);}
+
+.team-list{
+  flex:1;
+  overflow-y:auto;
+  padding:0 8px;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.team-row{
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:9px 10px;
+  border-radius:3px;
+  cursor:pointer;
+  border:1px solid transparent;
+  color:var(--text-dim);
+}
+.team-row:hover{background:var(--bg-card); color:var(--text);}
+.team-row.active{background:var(--accent-soft); border-color:var(--accent-dim); color:var(--text);}
+.team-row .dot{
+  width:6px;height:6px;background:var(--border-strong);flex:none;
+  clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+}
+.team-row.active .dot{background:var(--accent);}
+.team-row .name{
+  flex:1;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:13.5px;
+  font-weight:500;
+}
+.team-row .row-actions{
+  display:none;
+  gap:2px;
+  flex:none;
+}
+.team-row:hover .row-actions{display:flex;}
+.icon-btn{
+  background:none;border:none;color:var(--text-faint);
+  width:22px;height:22px;border-radius:3px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.icon-btn:hover{color:var(--text); background:var(--bg-card-hover);}
+.icon-btn.danger:hover{color:var(--accent);}
+.team-rename-input{
+  flex:1;
+  background:var(--bg);
+  border:1px solid var(--accent);
+  color:var(--text);
+  padding:5px 7px;
+  border-radius:3px;
+  font-size:13.5px;
+  min-width:0;
+}
+.empty-teams{
+  padding:16px 14px;
+  color:var(--text-faint);
+  font-size:12.5px;
+  line-height:1.6;
+}
+
+.sidebar-footer{
+  padding:12px 18px 0;
+  border-top:1px solid var(--border);
+  margin-top:10px;
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  color:var(--text-faint);
+  letter-spacing:.02em;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.sidebar-footer .pulse{
+  width:6px;height:6px;border-radius:50%;background:var(--defense);flex:none;
+}
+.sidebar-footer.local .pulse{background:var(--warn);}
+
+.backup-row{
+  padding:9px 18px 0;
+  display:flex;
+  gap:7px;
+}
+.backup-btn{
+  flex:1;
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  background:var(--bg-card);
+  border:1px solid var(--border-strong);
+  color:var(--text-dim);
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  letter-spacing:.05em;
+  padding:6px 4px;
+  border-radius:3px;
+  cursor:pointer;
+}
+.backup-btn:hover{color:var(--text); background:var(--bg-card-hover); border-color:var(--accent-dim);}
+.backup-status{
+  padding:7px 18px 0;
+  font-family:var(--font-mono);
+  font-size:10.5px;
+  line-height:1.5;
+  color:var(--text-faint);
+  min-height:1px;
+}
+.backup-status.error{color:var(--accent);}
+.backup-status.ok{color:var(--defense);}
+
+/* ---------- MAIN ---------- */
+.main{display:flex; flex-direction:column; min-width:0;}
+.topbar{
+  padding:16px 28px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  min-height:26px;
+}
+.crumb{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:15px;
+  color:var(--text-faint);
+  background:none;border:none;cursor:pointer;
+  padding:2px 0;
+}
+.crumb.current{color:var(--text); cursor:default;}
+.crumb:hover:not(.current){color:var(--text);}
+.crumb-sep{color:var(--border-strong); font-size:14px;}
+
+.content{
+  flex:1;
+  padding:26px 28px 60px;
+  overflow-y:auto;
+}
+
+/* ---------- WELCOME / EMPTY ---------- */
+.welcome{
+  max-width:760px;
+}
+.welcome h2{font-size:26px; margin-bottom:8px;}
+.welcome p{color:var(--text-dim); max-width:520px; margin:0 0 22px;}
+.welcome .cta{
+  background:var(--accent);
+  color:#0F1923;
+  border:none;
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:14px;
+  letter-spacing:.02em;
+  padding:11px 20px;
+  border-radius:3px;
+  cursor:pointer;
+  clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+}
+.welcome .cta:hover{background:#ff5b68;}
+.example-tag{
+  display:inline-block;
+  font-family:var(--font-mono);
+  font-size:10px;
+  letter-spacing:.1em;
+  color:var(--warn);
+  border:1px solid var(--warn);
+  padding:2px 8px;
+  border-radius:2px;
+  margin-bottom:14px;
+}
+.example-panel{
+  border:1px solid var(--border);
+  background:var(--bg-raised);
+  border-radius:4px;
+  padding:20px;
+  opacity:.82;
+  pointer-events:none;
+  max-width:640px;
+}
+.example-panel .ex-head{
+  display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px;
+}
+.example-panel .ex-head h3{font-size:18px;}
+.example-panel .ex-side{font-family:var(--font-mono); font-size:11px; color:var(--accent); letter-spacing:.1em;}
+.example-panel .ex-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+.example-panel .ex-card{background:var(--bg-card); border:1px solid var(--border); border-radius:3px; padding:10px 12px;}
+.example-panel .ex-card .ex-slot{font-family:var(--font-mono); font-size:9.5px; color:var(--text-faint); letter-spacing:.08em;}
+.example-panel .ex-card .ex-title{font-family:var(--font-display); font-weight:600; font-size:14px; margin:2px 0 4px;}
+.example-panel .ex-card .ex-notes{font-size:12px; color:var(--text-dim); line-height:1.5;}
+
+/* ---------- MAP GRID ---------- */
+.grid-header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:8px;}
+.grid-header h2{font-size:24px;}
+.grid-header .overall{font-family:var(--font-mono); font-size:12px; color:var(--text-dim);}
+.grid-header .overall b{color:var(--text);}
+
+.map-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(220px,1fr));
+  gap:14px;
+}
+.map-tile{
+  position:relative;
+  background:var(--bg-card) center/cover no-repeat;
+  border:1px solid var(--border);
+  padding:18px 16px 16px;
+  cursor:pointer;
+  clip-path:polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  transition:.15s;
+  display:flex; flex-direction:column; justify-content:flex-end; gap:10px;
+  min-height:168px;
+  isolation:isolate;
+  overflow:hidden;
+}
+.map-tile::before{
+  content:'';
+  position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(15,25,35,.15) 0%, rgba(13,20,28,.55) 55%, rgba(11,17,23,.92) 100%);
+  z-index:0;
+  transition:.15s;
+}
+.map-tile:hover::before{background:linear-gradient(180deg, rgba(15,25,35,.05) 0%, rgba(13,20,28,.45) 55%, rgba(11,17,23,.88) 100%);}
+.map-tile:hover{border-color:var(--border-strong);}
+.map-tile > *{position:relative; z-index:1;}
+.map-tile .map-name{font-family:var(--font-display); font-weight:700; font-size:21px; letter-spacing:.01em; color:#fff; text-shadow:0 1px 6px rgba(0,0,0,.5);}
+.map-tile .map-meta{
+  display:flex; align-items:center; justify-content:space-between;
+  font-family:var(--font-mono); font-size:11px; color:rgba(236,232,225,.85);
+}
+.bar{height:4px; background:rgba(255,255,255,.16); border-radius:2px; overflow:hidden; margin-top:6px;}
+.bar-fill{height:100%; background:var(--accent); border-radius:2px;}
+
+/* ---------- MAP DETAIL ---------- */
+.map-hero{
+  position:relative;
+  height:180px;
+  margin:-26px -28px 24px;
+  background:var(--bg-raised) center 35%/cover no-repeat;
+  display:flex; align-items:flex-end;
+  padding:20px 28px;
+  isolation:isolate;
+  overflow:hidden;
+}
+.map-hero::before{
+  content:'';
+  position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(15,25,35,.25) 0%, rgba(12,19,26,.55) 60%, var(--bg) 100%);
+  z-index:0;
+}
+.map-hero-content{position:relative; z-index:1; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;}
+.map-hero h2{font-size:32px; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.55);}
+.map-hero .hero-sub{font-family:var(--font-mono); font-size:12px; color:rgba(236,232,225,.8); letter-spacing:.08em;}
+
+/* Map column's max (960px) is exactly 1.5x its old 640px cap — the map
+   grows to fill available room up to that cap, and the strat-categories
+   column (never below 240px, one card wide) yields the room. The two
+   numbers are unrelated to the max-width:960px stacking breakpoint below;
+   that's about total viewport width, this is about post-sidebar content
+   width, so seeing "960" twice here is coincidence, not a dependency. */
+.map-body{display:grid; grid-template-columns:minmax(460px,960px) minmax(240px,1fr); gap:24px; align-items:start;}
+.map-body-main{min-width:0;}
+.minimap-panel{
+  position:sticky;
+  top:18px;
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:4px;
+  padding:14px 14px 16px;
+}
+.minimap-panel .mp-head{
+  display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;
+}
+.minimap-panel .mp-label{
+  font-family:var(--font-mono); font-size:10.5px; letter-spacing:.12em; color:var(--text-faint);
+}
+.minimap-panel .mp-expand{
+  background:none; border:1px solid var(--border-strong); color:var(--text-dim);
+  width:26px; height:26px; border-radius:3px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.minimap-panel .mp-expand:hover{color:var(--text); background:var(--bg-card-hover); border-color:var(--accent-dim);}
+.mp-head-actions{display:flex; align-items:center; gap:6px;}
+.minimap-panel .mp-snapshot{
+  background:none; border:1px solid var(--border-strong); color:var(--text-dim);
+  height:26px; padding:0 10px; border-radius:3px; cursor:pointer;
+  display:flex; align-items:center; gap:6px;
+  font-family:var(--font-mono); font-size:10px; letter-spacing:.06em;
+}
+.minimap-panel .mp-snapshot:hover{color:var(--text); background:var(--bg-card-hover); border-color:var(--accent-dim);}
+.minimap-panel .mp-snapshot:disabled{opacity:.5; cursor:default; background:none;}
+.minimap-panel .mp-frame{
+  background:#EDEAE2;
+  border-radius:3px;
+  overflow:hidden;
+  display:block;
+  position:relative;
+  line-height:0;
+  /* The map is a square image, so its width and height grow together —
+     a wide grid column alone (see .map-body) could size it well past
+     what fits vertically, pushing the agent tray and draw toolbar below
+     it off the bottom of the screen on any but the tallest monitors.
+     Capping max-width in vh keeps the whole sticky panel (map + tray +
+     toolbar) visible together on ordinary laptop/tablet screen heights,
+     not just wide ones. */
+  max-width:min(960px, calc(100vh - 300px));
+  margin:0 auto;
+}
+.minimap-panel img{
+  width:100%; display:block;
+}
+.mp-canvas{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  touch-action:none;
+  cursor:crosshair;
+}
+.minimap-panel.empty{
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-height:320px; color:var(--text-faint); font-size:13px; text-align:center; gap:10px; padding:24px;
+}
+.minimap-panel.empty svg{opacity:.4;}
+.minimap-panel.empty .mp-empty-sub{font-size:11.5px; max-width:220px; line-height:1.5;}
+
+.lightbox-backdrop{
+  position:fixed; inset:0; background:rgba(6,10,14,.86);
+  /* Same reasoning as .modal-backdrop: must beat the mobile sidebar
+     drawer's z-index (90). */
+  display:flex; align-items:center; justify-content:center; z-index:100; padding:24px;
+}
+.lightbox-stage{display:flex; flex-direction:column; align-items:center; gap:16px; max-width:100%;}
+.lightbox-frame{
+  position:relative; display:inline-block; line-height:0;
+  background:#EDEAE2; border-radius:4px; box-shadow:0 20px 60px rgba(0,0,0,.5);
+  max-width:90vw; max-height:70vh;
+}
+.lightbox-frame img{
+  display:block; max-width:90vw; max-height:70vh; border-radius:4px;
+}
+.lightbox-close{
+  position:absolute; top:20px; right:24px; background:var(--bg-raised); border:1px solid var(--border-strong);
+  color:var(--text); width:36px; height:36px; border-radius:3px; cursor:pointer; z-index:2;
+  display:flex; align-items:center; justify-content:center;
+}
+.lightbox-close:hover{border-color:var(--accent); color:var(--accent);}
+.lightbox-cap{
+  font-family:var(--font-display); font-weight:700; letter-spacing:.04em;
+  color:var(--text); background:rgba(20,31,41,.85); border:1px solid var(--border);
+  padding:7px 16px; border-radius:3px; font-size:14px;
+}
+
+/* ---------- DRAWING TOOLBAR ---------- */
+.draw-toolbar{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  margin-top:12px; padding-top:12px; border-top:1px solid var(--border);
+}
+.lightbox-frame ~ .draw-toolbar,
+.lightbox-stage .draw-toolbar{
+  border-top:none; margin-top:0; padding-top:0;
+  background:var(--bg-raised); border:1px solid var(--border-strong);
+  border-radius:4px; padding:10px 14px;
+}
+.draw-colors{display:flex; gap:6px;}
+.draw-swatch{
+  width:22px; height:22px; border-radius:50%; border:2px solid transparent;
+  cursor:pointer; padding:0; box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);
+}
+.draw-swatch.active{border-color:var(--text); box-shadow:0 0 0 2px var(--bg-card), inset 0 0 0 1px rgba(0,0,0,.2);}
+.draw-tool-btn{
+  background:none; border:1px solid var(--border-strong); color:var(--text-dim);
+  width:28px; height:28px; border-radius:3px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; flex:none;
+}
+.draw-tool-btn:hover{color:var(--text); background:var(--bg-card-hover);}
+.draw-tool-btn.active{color:#0F1923; background:var(--accent); border-color:var(--accent);}
+/* Was flex:1 1 110px/min-width:110px — at most toolbar widths that let the
+   slider stretch out far past what a thumb actually needs to grab, which is
+   exactly the space the line tool (added alongside this) needed. Still
+   comfortably draggable at ~70-90px. */
+.draw-thickness{display:flex; align-items:center; gap:6px; flex:0 1 78px; min-width:64px;}
+.draw-thickness input[type=range]{
+  flex:1; accent-color:var(--accent); height:4px; cursor:pointer;
+}
+.draw-width-readout{
+  font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint); width:32px; text-align:right;
+}
+.draw-toolbar .draw-divider{width:1px; align-self:stretch; background:var(--border-strong);}
+
+/* ---------- AGENT TRAY + MARKERS ---------- */
+.agent-tray{margin-top:12px;}
+.agent-tray-head{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+  margin-bottom:7px;
+}
+.agent-tray-label{
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.08em; color:var(--text-faint);
+}
+.agent-tray-label .side-attack{color:var(--accent);}
+.agent-tray-label .side-defense{color:var(--defense);}
+.agent-side-toggle{display:flex; gap:4px; flex:none;}
+.agent-side-btn{
+  font-family:var(--font-mono); font-weight:700; font-size:9.5px; letter-spacing:.06em;
+  padding:4px 9px; border-radius:3px;
+  background:var(--bg-card); border:1px solid var(--border); color:var(--text-faint);
+  cursor:pointer;
+}
+.agent-side-btn:hover{color:var(--text);}
+.agent-side-btn.active[data-agentside="attack"]{background:var(--accent-soft); border-color:var(--accent); color:var(--accent);}
+.agent-side-btn.active[data-agentside="defense"]{background:var(--defense-soft); border-color:var(--defense); color:var(--defense);}
+.agent-tray-list{
+  display:flex; flex-wrap:wrap; gap:6px;
+  max-height:176px; overflow-y:auto;
+  padding:8px; background:var(--bg-raised); border:1px solid var(--border); border-radius:4px;
+}
+.agent-chip-wrap{position:relative; display:inline-flex; flex:none;}
+.agent-chip{
+  width:42px; height:42px; flex:none; padding:0;
+  border-radius:50%; overflow:hidden;
+  border:2px solid var(--border-strong);
+  background:var(--bg-card);
+  cursor:grab;
+  touch-action:none;
+}
+.agent-chip:hover{border-color:var(--accent-dim);}
+.agent-chip img{width:100%; height:100%; object-fit:cover; display:block; pointer-events:none;}
+/* Hovering a chip (mouse/trackpad) pops up its ability-icon HUD, built and
+   positioned in JS (showAbilityHud) — see the ability-hud rules below. On
+   touch there's no hover, so this small corner badge is the tap target
+   instead (hidden here, shown under the pointer:coarse block). */
+.agent-chip-abilities-toggle{
+  display:none;
+  position:absolute; right:-3px; bottom:-3px; width:15px; height:15px;
+  border-radius:50%; padding:0;
+  background:var(--bg-raised); border:1px solid var(--border-strong);
+  color:var(--text-faint);
+  align-items:center; justify-content:center;
+  cursor:pointer;
+}
+.agent-chip-abilities-toggle:hover{color:var(--accent); border-color:var(--accent);}
+@media (pointer:coarse){
+  .agent-chip-abilities-toggle{display:flex;}
+}
+/* Floating ability-icon picker — one shared element per mounted view,
+   repositioned/repopulated for whichever chip triggered it (showAbilityHud).
+   Fixed-position so it always draws above the tray regardless of scroll. */
+.ability-hud{
+  position:fixed; z-index:120;
+  display:none;
+  gap:5px; padding:6px;
+  background:var(--bg-raised); border:1px solid var(--border-strong); border-radius:6px;
+  box-shadow:0 6px 18px rgba(0,0,0,.5);
+  max-width:200px; flex-wrap:wrap;
+}
+.ability-hud.open{display:flex;}
+.ability-hud-item{
+  width:40px; height:40px; flex:none; padding:0;
+  border-radius:50%; overflow:hidden;
+  border:2px solid var(--border-strong);
+  background:var(--bg-card);
+  cursor:grab;
+  touch-action:none;
+}
+.ability-hud-item:hover{border-color:var(--accent-dim);}
+.ability-hud-item img{width:100%; height:100%; object-fit:cover; display:block; pointer-events:none;}
+
+.mp-agents-layer{position:absolute; inset:0; pointer-events:none;}
+.mp-frame.agent-drop-target{outline:2px dashed var(--accent); outline-offset:-2px;}
+.agent-marker{
+  position:absolute;
+  /* Sized in JS as a % of the frame's current rendered width (see
+     agentMarkerDiameter), not a fixed px value — so it looks the same
+     relative size whether the map is shown small in the sidebar or
+     blown up in the fullscreen/lightbox view. */
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  overflow:visible;
+  cursor:grab;
+  pointer-events:auto;
+  touch-action:none;
+}
+.agent-marker.dragging{cursor:grabbing; z-index:5;}
+.agent-marker img{
+  width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;
+  border:2.5px solid var(--accent);
+  background:#0F1923;
+  box-shadow:0 2px 8px rgba(0,0,0,.5);
+  transition:opacity .1s, filter .1s;
+}
+.agent-marker.side-defense img{border-color:var(--defense);}
+/* Dragged clear of the map — about to be deleted on release, like dragging
+   an icon off the dock. */
+.agent-marker.will-delete img{opacity:.4; filter:grayscale(1); border-color:var(--accent) !important;}
+.agent-marker.will-delete .agent-marker-remove{opacity:1; background:var(--accent); border-color:var(--accent); color:#0F1923;}
+/* Another player's marker currently mid-drag — non-interactive, pulsing so
+   it reads as "still moving" rather than a second, permanent icon. */
+.agent-live-ghost{pointer-events:none; animation:liveGhostPulse 1s ease-in-out infinite;}
+.agent-live-ghost img{box-shadow:0 0 0 2px var(--accent), 0 2px 8px rgba(0,0,0,.5);}
+.agent-live-ghost.side-defense img{box-shadow:0 0 0 2px var(--defense), 0 2px 8px rgba(0,0,0,.5);}
+@keyframes liveGhostPulse{0%,100%{opacity:.4;} 50%{opacity:.85;}}
+.agent-marker-remove{
+  position:absolute; top:-5px; right:-5px; width:15px; height:15px;
+  border-radius:50%; background:var(--bg-raised); border:1px solid var(--border-strong);
+  color:var(--text-faint); padding:0;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; opacity:0; transition:opacity .12s;
+}
+.agent-marker:hover .agent-marker-remove, .agent-marker:focus-within .agent-marker-remove{opacity:1;}
+.agent-marker-remove:hover{color:var(--accent); border-color:var(--accent);}
+.agent-drag-ghost{
+  position:fixed; z-index:200;
+  /* Sized in JS to match agentMarkerDiameter, same reasoning as .agent-marker. */
+  pointer-events:none;
+  border-radius:50%;
+}
+.agent-drag-ghost img{
+  width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;
+  border:2.5px solid var(--accent);
+  background:#0F1923;
+  box-shadow:0 4px 14px rgba(0,0,0,.5);
+  opacity:.9;
+}
+.agent-drag-ghost.side-defense img{border-color:var(--defense);}
+
+/* Ability markers reuse the same positioning/behavior as agent markers
+   (drag, remove-X, live ghost, drag-off-to-delete) at a smaller size and
+   with a plain ring — abilities aren't tied to a side the way agents are. */
+.ability-marker{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  overflow:visible;
+  cursor:grab;
+  pointer-events:auto;
+  touch-action:none;
+}
+.ability-marker.dragging{cursor:grabbing; z-index:5;}
+.ability-marker img{
+  width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;
+  background:#0F1923;
+  box-shadow:0 2px 6px rgba(0,0,0,.5);
+  transition:opacity .1s, filter .1s;
+}
+.ability-marker.will-delete img{opacity:.4; filter:grayscale(1);}
+.ability-marker.will-delete .ability-marker-remove{opacity:1; background:var(--accent); border-color:var(--accent); color:#0F1923;}
+.ability-live-ghost{pointer-events:none; animation:liveGhostPulse 1s ease-in-out infinite;}
+.ability-live-ghost img{box-shadow:0 2px 6px rgba(0,0,0,.5);}
+.ability-marker-remove{
+  position:absolute; top:-5px; right:-5px; width:13px; height:13px;
+  border-radius:50%; background:var(--bg-raised); border:1px solid var(--border-strong);
+  color:var(--text-faint); padding:0;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; opacity:0; transition:opacity .12s;
+}
+.ability-marker:hover .ability-marker-remove, .ability-marker:focus-within .ability-marker-remove{opacity:1;}
+.ability-marker-remove:hover{color:var(--accent); border-color:var(--accent);}
+.ability-drag-ghost{
+  position:fixed; z-index:200;
+  pointer-events:none;
+  border-radius:50%;
+}
+.ability-drag-ghost img{
+  width:100%; height:100%; border-radius:50%; object-fit:cover; display:block;
+  background:#0F1923;
+  box-shadow:0 4px 14px rgba(0,0,0,.5);
+  opacity:.9;
+}
+
+/* ---------- ANNOTATION LINES ----------
+   A line is stored as a center point (cx,cy) and one edge point (ex,ey);
+   the actual segment runs from the reflection of the edge through the
+   center out to the edge itself, so the center is always the true
+   midpoint. Two handles edit it: dragging the center (a filled dot)
+   translates the whole line and can delete it (X button, or drag it off
+   the map — same convention as agent/ability markers); dragging the edge
+   (a hollow dot) only ever changes the edge point, so the center never
+   moves — it spins/resizes around a fixed pivot. */
+.mp-lines-layer{position:absolute; inset:0; pointer-events:none;}
+.line-segment{
+  position:absolute;
+  height:3px; margin-top:-1.5px;
+  background:#3ECF6B;
+  border-radius:2px;
+  transform-origin:0 50%;
+  box-shadow:0 1px 3px rgba(0,0,0,.4);
+  pointer-events:none;
+}
+.line-handle{
+  position:absolute;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
+  cursor:grab;
+  pointer-events:auto;
+  touch-action:none;
+}
+.line-handle.dragging{cursor:grabbing; z-index:6;}
+.line-handle-center{
+  width:22px; height:22px;
+  background:#3ECF6B;
+  border:2px solid #0F1923;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);
+  transition:opacity .1s, filter .1s;
+}
+/* Dragged clear of the map — about to be deleted on release, same
+   will-delete convention as agent/ability markers. */
+.line-handle-center.will-delete{background:var(--accent); border-color:var(--accent); filter:none;}
+.line-handle-edge{
+  width:14px; height:14px;
+  background:#0F1923;
+  border:2px solid #3ECF6B;
+  box-shadow:0 1px 4px rgba(0,0,0,.5);
+}
+/* Sized/offset so it never overlaps the handle's own center — at
+   agent-marker-remove's proportions (15px X on a ~40px marker) the X would
+   cover more than half of this much smaller 22px handle, silently eating
+   its own drag target (a click meant to start dragging would land on the
+   X instead). Kept small and pushed to the corner to leave the center
+   clear. */
+.line-handle-remove{
+  position:absolute; top:-4px; right:-4px; width:12px; height:12px;
+  border-radius:50%; background:var(--bg-raised); border:1px solid var(--border-strong);
+  color:var(--text-faint); padding:0;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; opacity:0; transition:opacity .12s;
+}
+.line-handle-center:hover .line-handle-remove, .line-handle-center:focus-within .line-handle-remove{opacity:1;}
+.line-handle-center.will-delete .line-handle-remove{opacity:1; background:var(--accent); border-color:var(--accent); color:#0F1923;}
+.line-handle-remove:hover{color:var(--accent); border-color:var(--accent);}
+
+@media (pointer:coarse){
+  /* Hover-to-reveal doesn't work with touch, but keeping the remove-X
+     always visible instead just permanently covers part of the agent
+     icon on every marker. Touch users can already drag a marker off
+     the map to delete it (wireMarkerDrag's will-delete path), so hide
+     the X entirely here rather than showing it. */
+  .agent-marker-remove{display:none;}
+  .ability-marker-remove{display:none;}
+  .line-handle-remove{display:none;}
+  .line-handle-center{width:26px; height:26px;}
+  .line-handle-edge{width:20px; height:20px;}
+  /* Marker diameter on touch devices is handled in JS (agentMarkerDiameter's
+     coarse-pointer branch), not here. */
+  /* Hover-to-reveal controls don't work with touch, so keep them
+     visible (rather than invisible until an impossible hover) and
+     size touch targets closer to the ~40px recommended minimum. */
+  .entry-delete{opacity:1; width:30px; height:30px;}
+  .team-row .row-actions{display:flex;}
+  .icon-btn{width:30px; height:30px;}
+  .add-team-btn, .add-team-submit{width:34px; height:34px;}
+  .theme-toggle, .sidebar-toggle-btn{width:36px; height:36px;}
+  .mp-expand{width:32px; height:32px;}
+  .agent-chip{width:48px; height:48px;}
+  .ability-hud-item{width:46px; height:46px;}
+  .side-tab{padding:11px 18px;}
+}
+
+@media (max-width:960px){
+  .map-body{grid-template-columns:1fr;}
+  .minimap-panel{position:static;}
+}
+
+.side-tabs{display:flex; gap:8px; margin-bottom:22px;}
+.side-tab{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:13px;
+  letter-spacing:.06em;
+  padding:9px 18px;
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  color:var(--text-dim);
+  cursor:pointer;
+  clip-path:polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.side-tab:hover{color:var(--text);}
+.side-tab.active[data-side="attack"]{background:var(--accent-soft); border-color:var(--accent); color:var(--text);}
+.side-tab.active[data-side="defense"]{background:var(--defense-soft); border-color:var(--defense); color:var(--text);}
+
+.save-indicator{
+  margin-left:auto;
+  font-family:var(--font-mono);
+  font-size:11px;
+  color:var(--text-faint);
+  display:flex; align-items:center; gap:6px;
+}
+.save-indicator .sdot{width:6px;height:6px;border-radius:50%;background:var(--text-faint);}
+.save-indicator.saving .sdot{background:var(--warn);}
+.save-indicator.saved .sdot{background:var(--defense);}
+.save-indicator.error .sdot{background:var(--accent);}
+
+.side-tabs-row{display:flex; align-items:center; margin-bottom:22px; flex-wrap:wrap; gap:14px;}
+.side-tabs-row .side-tabs{margin-bottom:0;}
+
+/* Visual-cleanup pass: category blocks previously separated themselves with
+   only a 30px margin plus their own hairline border-bottom — on a page with
+   several categories per tab (and the same treatment repeated on both
+   ATTACK and DEFENSE), that's a lot of same-weight lines competing with the
+   entry-card borders and the dashed add-card borders right below them. The
+   border-bottom is dropped in favor of a bit more breathing room between
+   blocks (the colored diamond mark + bold heading are enough to anchor each
+   section without another rule line), which reads calmer without losing
+   the section boundaries. */
+.category-block{margin-bottom:38px;}
+.category-block:last-child{margin-bottom:0;}
+.category-head{
+  display:flex; align-items:baseline; gap:10px; margin-bottom:14px;
+}
+.category-head h3{font-size:16px; letter-spacing:.02em;}
+.category-head .cat-side-mark{width:8px; height:8px; flex:none; clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);}
+.category-head .cat-side-mark.attack{background:var(--accent);}
+.category-head .cat-side-mark.defense{background:var(--defense);}
+.category-head .cat-count{
+  font-family:var(--font-mono); font-size:11px; color:var(--text-faint); margin-left:auto;
+}
+
+.entry-grid{
+  /* Flex-wrap (not CSS Grid) on purpose: a manually widened card needs to
+     actually push the cards after it in the row to make room — see the
+     ResizeObserver-driven flex-basis lock on .entry-card below — and a
+     grid's column tracks don't reflow like that when one item's content
+     overflows them. */
+  display:flex;
+  flex-wrap:wrap;
+  gap:14px;
+}
+.entry-card{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:3px;
+  padding:12px 14px 14px;
+  display:flex; flex-direction:column; gap:8px;
+  flex:1 1 240px;
+  min-width:240px;
+  /* Kept for the moment mid-drag before the ResizeObserver callback (see
+     JS) has caught up and pinned this card's own width to match — without
+     it the still-240px-wide card would flash a hidden/clipped edge under
+     its neighbor for a frame while the textarea itself is already wider. */
+  position:relative;
+}
+.entry-card:focus-within{border-color:var(--border-strong); z-index:2;}
+.entry-card-head{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+.slot-tag{
+  font-family:var(--font-mono); font-size:10px; letter-spacing:.1em; color:var(--text-faint);
+}
+.entry-delete{
+  background:none; border:none; color:var(--text-faint);
+  width:22px; height:22px; border-radius:3px; flex:none;
+  display:flex; align-items:center; justify-content:center; cursor:pointer;
+  opacity:.55; transition:.12s;
+}
+.entry-card:hover .entry-delete, .entry-card:focus-within .entry-delete{opacity:1;}
+.entry-delete:hover{color:var(--accent); background:var(--accent-soft); opacity:1;}
+.entry-delete:focus-visible{opacity:1;}
+
+.entry-add-card{
+  border:1px dashed var(--border-strong);
+  border-radius:3px;
+  background:transparent;
+  color:var(--text-faint);
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  min-height:64px;
+  cursor:pointer;
+  font-family:var(--font-mono); font-size:11.5px; letter-spacing:.06em;
+  transition:.15s;
+  flex:1 1 240px;
+  min-width:240px;
+}
+.entry-add-card:hover{border-color:var(--accent-dim); color:var(--accent); background:var(--accent-soft);}
+.entry-add-card.empty{
+  flex:1 1 100%;
+  min-width:0;
+  flex-direction:column; gap:5px;
+  min-height:96px;
+}
+.entry-add-card .add-card-hint{
+  font-family:var(--font-body); font-size:11.5px; letter-spacing:0; color:var(--text-faint);
+}
+.entry-add-card:hover .add-card-hint{color:var(--accent);}
+
+.entry-image-thumb{
+  position:relative; display:block; width:100%;
+  border-radius:3px; overflow:hidden; border:1px solid var(--border);
+  cursor:pointer; background:#EDEAE2; line-height:0;
+}
+.entry-image-thumb img, .entry-image-thumb canvas{width:100%; height:auto; display:block; aspect-ratio:1/1; object-fit:cover;}
+.entry-image-thumb:hover{border-color:var(--accent-dim);}
+.entry-image-remove{
+  position:absolute; top:5px; right:5px; width:20px; height:20px;
+  border-radius:50%; background:rgba(15,25,35,.75); border:1px solid rgba(255,255,255,.25);
+  color:#fff; padding:0; display:flex; align-items:center; justify-content:center;
+  cursor:pointer; opacity:0; transition:opacity .12s;
+}
+.entry-image-thumb:hover .entry-image-remove, .entry-image-remove:focus-visible{opacity:1;}
+.entry-image-remove:hover{background:var(--accent); border-color:var(--accent);}
+.entry-title{
+  background:transparent;
+  border:none;
+  border-bottom:1px solid var(--border);
+  padding:4px 0 8px;
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:15.5px;
+  color:var(--text);
+}
+.entry-title::placeholder{color:var(--text-faint); font-weight:500;}
+.entry-title:focus{border-bottom-color:var(--border-strong);}
+.entry-notes{
+  background:transparent;
+  border:none;
+  resize:both;
+  min-height:76px;
+  min-width:140px;
+  font-size:12.5px;
+  line-height:1.55;
+  color:var(--text-dim);
+  font-family:var(--font-body);
+}
+.entry-notes::placeholder{color:var(--text-faint);}
+
+/* ---------- MODAL ---------- */
+.modal-backdrop{
+  position:fixed; inset:0; background:rgba(6,10,14,.65);
+  /* Above the mobile sidebar drawer (z-index:90) and its own backdrop
+     (80) — otherwise a modal opened from inside the open drawer (e.g.
+     confirming "Delete team") renders underneath it, invisible until
+     the drawer is closed. */
+  display:flex; align-items:center; justify-content:center; z-index:100; padding:16px;
+}
+.modal{
+  background:var(--bg-raised); border:1px solid var(--border-strong);
+  border-radius:4px; padding:22px; max-width:380px; width:100%;
+}
+.modal h3{font-size:17px; margin-bottom:8px;}
+.modal p{color:var(--text-dim); font-size:13px; margin:0 0 18px;}
+.modal-actions{display:flex; justify-content:flex-end; gap:8px;}
+.btn{
+  border:1px solid var(--border-strong); background:var(--bg-card); color:var(--text);
+  padding:8px 16px; border-radius:3px; cursor:pointer; font-size:13px; font-weight:500;
+}
+.btn:hover{background:var(--bg-card-hover);}
+.btn.danger{background:var(--accent); border-color:var(--accent); color:#0F1923; font-weight:700;}
+.btn.danger:hover{background:#ff5b68;}
+.modal.wide{max-width:560px;}
+
+/* ---------------- SHARE / LIVE ---------------- */
+.team-row .live-badge{
+  font-family:var(--font-mono); font-weight:700; font-size:8.5px; letter-spacing:.06em;
+  color:var(--defense); border:1px solid var(--defense-dim); background:var(--defense-soft);
+  padding:1.5px 5px; border-radius:2px; flex:none;
+}
+.share-code-box{
+  display:flex; align-items:center; gap:10px;
+  background:var(--bg-card); border:1px solid var(--border-strong); border-radius:3px;
+  padding:10px 12px; margin-bottom:10px;
+}
+.share-code-box code{
+  font-family:var(--font-mono); font-size:16px; font-weight:600; letter-spacing:.12em; color:var(--text); flex:1;
+}
+.share-link-row{display:flex; gap:6px; margin-bottom:6px;}
+.share-link-row input{
+  flex:1; min-width:0; background:var(--bg-card); border:1px solid var(--border-strong); color:var(--text-dim);
+  padding:7px 9px; border-radius:3px; font-family:var(--font-mono); font-size:11.5px;
+}
+.share-note{font-size:11.5px; color:var(--text-faint); line-height:1.5; margin:0 0 14px;}
+.share-status{font-family:var(--font-mono); font-size:11px; color:var(--text-faint); min-height:16px; margin:2px 0 6px;}
+.share-status.error{color:var(--accent);}
+.share-status.ok{color:var(--defense);}
+
+/* ---------- SNAPSHOT → ATTACH-TO-STRAT MODAL ---------- */
+.modal.snap-modal{max-width:640px;}
+.snap-modal-body{display:flex; gap:18px; margin-bottom:18px; flex-wrap:wrap;}
+.snap-preview-wrap{
+  flex:1 1 220px; min-width:180px; max-width:280px;
+  border:1px solid var(--border-strong); border-radius:4px; overflow:hidden; background:#EDEAE2; line-height:0;
+}
+.snap-preview-wrap img, .snap-preview-wrap canvas{width:100%; display:block;}
+.snap-modal-form{flex:1 1 260px; min-width:220px; display:flex; flex-direction:column; gap:12px;}
+.snap-field-label{
+  font-family:var(--font-mono); font-size:10.5px; letter-spacing:.08em; color:var(--text-faint); display:block; margin-bottom:5px;
+}
+.snap-modal-form select{
+  width:100%; background:var(--bg-card); color:var(--text);
+  border:1px solid var(--border-strong); border-radius:3px; padding:8px 10px; font-size:13px;
+  font-family:var(--font-body);
+}
+.snap-overwrite-warn{
+  font-size:11.5px; color:var(--warn); line-height:1.5;
+}
+
+/* ---------- STRAT IMAGE VIEW MODAL ---------- */
+.strat-image-stage{
+  display:flex; gap:20px; max-width:min(1100px,92vw); max-height:88vh; align-items:stretch;
+}
+.strat-image-frame{
+  flex:1 1 auto; min-width:0; display:flex; align-items:center; justify-content:center;
+  background:#EDEAE2; border-radius:4px; box-shadow:0 20px 60px rgba(0,0,0,.5); overflow:hidden;
+}
+.strat-image-frame img, .strat-image-frame canvas{max-width:min(72vw,760px); max-height:88vh; display:block;}
+.strat-image-panel{
+  flex:0 0 300px; max-width:300px; max-height:88vh; overflow-y:auto;
+  background:var(--bg-raised); border:1px solid var(--border-strong); border-radius:4px;
+  padding:16px; display:flex; flex-direction:column; gap:6px;
+}
+.strat-image-catlabel{
+  font-family:var(--font-mono); font-size:10px; letter-spacing:.1em; color:var(--text-faint); margin-bottom:6px;
+}
+.strat-image-title{width:100%; margin-bottom:6px;}
+.strat-image-notes{width:100%; flex:1; min-height:160px;}
+.strat-image-panel .btn{margin-top:10px; align-self:flex-start;}
+#exportTextarea{
+  width:100%; height:240px; resize:vertical;
+  background:var(--bg); color:var(--text-dim);
+  border:1px solid var(--border-strong); border-radius:4px;
+  padding:10px; margin-bottom:14px;
+  font-family:var(--font-mono); font-size:11px; line-height:1.5;
+}
+
+svg{display:block;}
+
+/* ---------- MOBILE SIDEBAR DRAWER ---------- */
+.sidebar-toggle-btn{
+  display:none;
+  flex:none;
+  width:32px; height:32px;
+  background:none; border:1px solid var(--border-strong); color:var(--text-dim);
+  border-radius:4px; cursor:pointer;
+  align-items:center; justify-content:center;
+}
+.sidebar-toggle-btn:hover{color:var(--text); background:var(--bg-card-hover);}
+.sidebar-backdrop{display:none;}
+
+@media (max-width:820px){
+  .app{grid-template-columns:1fr;}
+  .sidebar-toggle-btn{display:flex;}
+  .sidebar{
+    position:fixed; top:0; left:0; bottom:0; z-index:90;
+    width:84vw; max-width:320px; min-height:100vh;
+    border-right:1px solid var(--border);
+    box-shadow:4px 0 28px rgba(0,0,0,.4);
+    transform:translateX(-100%);
+    transition:transform .22s ease;
+    overflow-y:auto;
+  }
+  .app.sidebar-open .sidebar{transform:translateX(0);}
+  .sidebar-backdrop{
+    display:block; position:fixed; inset:0; z-index:80;
+    background:rgba(6,10,14,.55);
+    opacity:0; pointer-events:none;
+    transition:opacity .2s ease;
+  }
+  .app.sidebar-open .sidebar-backdrop{opacity:1; pointer-events:auto;}
+  .content{padding:18px 16px 50px;}
+  .topbar{padding:12px 16px;}
+  .example-panel .ex-grid{grid-template-columns:1fr;}
+  .map-hero{margin:-18px -16px 18px; height:130px; padding:14px 16px;}
+  .map-hero h2{font-size:22px;}
+  .entry-grid{flex-direction:column;}
+  /* !important: a card may carry an inline flex-basis pinned by the resize
+     ResizeObserver (see JS) from a wider viewport — this still needs to
+     stack full-width here regardless. */
+  .entry-grid .entry-card, .entry-grid .entry-add-card{flex:1 1 auto !important; width:100% !important; min-width:0 !important;}
+  .draw-toolbar{gap:8px;}
+  .draw-thickness{order:10; width:100%;}
+  .agent-tray-list{max-height:140px;}
+  .strat-image-stage{flex-direction:column; max-width:94vw; max-height:none; overflow-y:auto;}
+  .strat-image-frame img, .strat-image-frame canvas{max-width:88vw; max-height:52vh;}
+  .strat-image-panel{flex:none; max-width:none; max-height:none;}
+  .snap-modal-body{flex-direction:column;}
+  .snap-preview-wrap{max-width:none;}
+}
+
+@media (max-width:420px){
+  .brand .title{font-size:19px;}
+  .map-hero{height:110px;}
+  .map-hero h2{font-size:19px;}
+  .agent-chip{width:32px; height:32px;}
+  .side-tab{padding:8px 13px; font-size:12px;}
+  .modal{padding:18px;}
+}
+</style>
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem('antiStratVault_theme');
+    if(!t){ t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark'; }
+    if(t === 'light'){ document.documentElement.setAttribute('data-theme','light'); }
+  }catch(e){}
+})();
+</script>
+</head>
+<body>
+
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div>
+        <span class="kicker">// COACH TOOLS</span>
+        <span class="title">Anti-Strat<br>Vault</span>
+      </div>
+      <button class="theme-toggle" id="themeToggle" title="Switch to light theme" aria-label="Switch to light theme">
+        <svg class="icon-sun" width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3.4" stroke="currentColor" stroke-width="1.4"/><path d="M8 .8v2M8 13.2v2M15.2 8h-2M2.8 8h-2M13.1 2.9l-1.4 1.4M4.3 11.7l-1.4 1.4M13.1 13.1l-1.4-1.4M4.3 4.3L2.9 2.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        <svg class="icon-moon" width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M14 9.2A6 6 0 1 1 6.8 2a4.7 4.7 0 0 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="sidebar-section-label">
+      <span>ENEMY TEAMS</span>
+      <button class="add-team-btn" id="addTeamBtn" title="Add team" aria-label="Add team">
+        <svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div id="addTeamRow" class="add-team-row" style="display:none;">
+      <input id="addTeamInput" type="text" placeholder="Team name, e.g. Sentinels" maxlength="60">
+      <button id="addTeamSubmit" class="add-team-submit" title="Add team" aria-label="Add team" disabled>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.3 3.3L13 4.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="team-list" id="teamList">
+      <div class="empty-teams">Loading roster…</div>
+    </div>
+    <div class="sidebar-footer" id="sidebarFooter">
+      <span class="pulse"></span><span id="footerText">Connecting…</span>
+    </div>
+    <div class="backup-row">
+      <button class="backup-btn" id="exportBtn" title="Export everything as a file you can move to another device">
+        <svg width="12" height="12" viewBox="0 0 16 16"><path d="M8 1v9m0 0L4.5 6.5M8 10l3.5-3.5M2 12v2h12v-2" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Export
+      </button>
+      <button class="backup-btn" id="importBtn" title="Import a file exported from another device">
+        <svg width="12" height="12" viewBox="0 0 16 16"><path d="M8 10V1m0 0L4.5 4.5M8 1l3.5 3.5M2 12v2h12v-2" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Import
+      </button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none">
+    </div>
+    <div class="backup-status" id="backupStatus"></div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar" id="topbar"></div>
+    <div class="content" id="content"></div>
+  </main>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+(function(){
+
+/* ---------------- constants ---------------- */
+
+var MAPS = [
+  {id:'abyss', name:'Abyss', card:'splash-abyss-card.jpg', hero:'splash-abyss-hero.jpg', minimap:'minimap-abyss.png'},
+  {id:'ascent', name:'Ascent', card:'splash-ascent-card.jpg', hero:'splash-ascent-hero.jpg', minimap:'minimap-ascent.png'},
+  {id:'haven', name:'Haven', card:'splash-haven-card.jpg', hero:'splash-haven-hero.jpg', minimap:'minimap-haven.png'},
+  {id:'lotus', name:'Lotus', card:'splash-lotus-card.jpg', hero:'splash-lotus-hero.jpg', minimap:'minimap-lotus.png'},
+  {id:'split', name:'Split', card:'splash-split-card.jpg', hero:'splash-split-hero.jpg', minimap:'minimap-split.png'},
+  {id:'summit', name:'Summit', card:'splash-summit-card.jpg', hero:'splash-summit-hero.jpg', minimap:'minimap-summit.png'},
+  {id:'sunset', name:'Sunset', card:'splash-sunset-card.jpg', hero:'splash-sunset-hero.jpg', minimap:'minimap-sunset.png'}
+];
+
+var AGENTS = [
+  {id:'astra', name:'Astra'}, {id:'breach', name:'Breach'}, {id:'brimstone', name:'Brimstone'},
+  {id:'chamber', name:'Chamber'}, {id:'clove', name:'Clove'}, {id:'cypher', name:'Cypher'},
+  {id:'deadlock', name:'Deadlock'}, {id:'fade', name:'Fade'}, {id:'gekko', name:'Gekko'},
+  {id:'harbor', name:'Harbor'}, {id:'iso', name:'Iso'}, {id:'jett', name:'Jett'},
+  {id:'kayo', name:'KAY/O'}, {id:'killjoy', name:'Killjoy'}, {id:'miks', name:'Miks'},
+  {id:'neon', name:'Neon'}, {id:'omen', name:'Omen'}, {id:'phoenix', name:'Phoenix'},
+  {id:'raze', name:'Raze'}, {id:'reyna', name:'Reyna'}, {id:'sage', name:'Sage'},
+  {id:'skye', name:'Skye'}, {id:'sova', name:'Sova'}, {id:'tejo', name:'Tejo'},
+  {id:'veto', name:'Veto'}, {id:'viper', name:'Viper'}, {id:'vyse', name:'Vyse'},
+  {id:'waylay', name:'Waylay'}, {id:'yoru', name:'Yoru'}
+];
+// Q/E/C/X (+P for the couple of agents with a distinct passive icon, e.g.
+// Jett/Astra) for every playable agent — sourced from valorant-api.com.
+// Drives the hover-ability HUD on each agent chip (buildAbilityHudHTML).
+var AGENT_ABILITIES = {
+  astra:[{key:'Q',name:'Nova Pulse'},{key:'E',name:'Nebula  / Dissipate'},{key:'C',name:'Gravity Well'},{key:'X',name:'Astral Form / Cosmic Divide'},{key:'P',name:'Astral Form'}],
+  breach:[{key:'Q',name:'Flashpoint'},{key:'E',name:'Fault Line'},{key:'C',name:'Aftershock'},{key:'X',name:'Rolling Thunder'}],
+  brimstone:[{key:'Q',name:'Incendiary'},{key:'E',name:'Sky Smoke'},{key:'C',name:'Stim Beacon'},{key:'X',name:'Orbital Strike'}],
+  chamber:[{key:'Q',name:'Headhunter'},{key:'E',name:'Rendezvous'},{key:'C',name:'Trademark'},{key:'X',name:'Tour De Force'}],
+  clove:[{key:'Q',name:'Meddle'},{key:'E',name:'Ruse'},{key:'C',name:'Pick-me-up'},{key:'X',name:'Not Dead Yet'}],
+  cypher:[{key:'Q',name:'Cyber Cage'},{key:'E',name:'Spycam'},{key:'C',name:'Trapwire'},{key:'X',name:'Neural Theft'}],
+  deadlock:[{key:'Q',name:'Sonic Sensor'},{key:'E',name:'GravNet'},{key:'C',name:'Barrier Mesh'},{key:'X',name:'Annihilation'}],
+  fade:[{key:'Q',name:'Seize'},{key:'E',name:'Haunt'},{key:'C',name:'Prowler'},{key:'X',name:'Nightfall'}],
+  gekko:[{key:'Q',name:'Wingman'},{key:'E',name:'Dizzy'},{key:'C',name:'Mosh Pit'},{key:'X',name:'Thrash'}],
+  harbor:[{key:'Q',name:'High Tide'},{key:'E',name:'Cove'},{key:'C',name:'Storm Surge'},{key:'X',name:'Reckoning'}],
+  iso:[{key:'Q',name:'Undercut'},{key:'E',name:'Double Tap'},{key:'C',name:'Contingency'},{key:'X',name:'Kill Contract'}],
+  jett:[{key:'Q',name:'Updraft'},{key:'E',name:'Tailwind'},{key:'C',name:'Cloudburst'},{key:'X',name:'Blade Storm'},{key:'P',name:'Drift'}],
+  kayo:[{key:'Q',name:'FLASH/drive'},{key:'E',name:'ZERO/point'},{key:'C',name:'FRAG/ment'},{key:'X',name:'NULL/cmd'}],
+  killjoy:[{key:'Q',name:'ALARMBOT'},{key:'E',name:'TURRET'},{key:'C',name:'Nanoswarm'},{key:'X',name:'Lockdown'}],
+  miks:[{key:'Q',name:'Harmonize'},{key:'E',name:'Waveform'},{key:'C',name:'M-pulse'},{key:'X',name:'Bassquake'}],
+  neon:[{key:'Q',name:'Relay Bolt'},{key:'E',name:'High Gear'},{key:'C',name:'Fast Lane'},{key:'X',name:'Overdrive'}],
+  omen:[{key:'Q',name:'Paranoia'},{key:'E',name:'Dark Cover'},{key:'C',name:'Shrouded Step'},{key:'X',name:'From the Shadows'}],
+  phoenix:[{key:'Q',name:'Hot Hands'},{key:'E',name:'Curveball'},{key:'C',name:'Blaze'},{key:'X',name:'Run it Back'}],
+  raze:[{key:'Q',name:'Blast Pack'},{key:'E',name:'Paint Shells'},{key:'C',name:'Boom Bot'},{key:'X',name:'Showstopper'}],
+  reyna:[{key:'Q',name:'Devour'},{key:'E',name:'Dismiss'},{key:'C',name:'Leer'},{key:'X',name:'Empress'}],
+  sage:[{key:'Q',name:'Slow Orb'},{key:'E',name:'Healing Orb'},{key:'C',name:'Barrier Orb'},{key:'X',name:'Resurrection'}],
+  skye:[{key:'Q',name:'Trailblazer'},{key:'E',name:'Guiding Light'},{key:'C',name:'Regrowth'},{key:'X',name:'Seekers'}],
+  sova:[{key:'Q',name:'Shock Bolt'},{key:'E',name:'Recon Bolt'},{key:'C',name:'Owl Drone'},{key:'X',name:'Hunter\'s Fury'}],
+  tejo:[{key:'Q',name:'Special Delivery'},{key:'E',name:'Guided Salvo'},{key:'C',name:'Stealth Drone'},{key:'X',name:'Armageddon'}],
+  veto:[{key:'Q',name:'Chokehold'},{key:'E',name:'Interceptor'},{key:'C',name:'Crosscut'},{key:'X',name:'Evolution'}],
+  viper:[{key:'Q',name:'Poison Cloud'},{key:'E',name:'Toxic Screen'},{key:'C',name:'Snake Bite'},{key:'X',name:'Viper\'s Pit'}],
+  vyse:[{key:'Q',name:'Shear'},{key:'E',name:'Arc Rose'},{key:'C',name:'Razorvine'},{key:'X',name:'Steel Garden'}],
+  waylay:[{key:'Q',name:'Lightspeed'},{key:'E',name:'Refract'},{key:'C',name:'Saturate'},{key:'X',name:'Convergent Paths'}],
+  yoru:[{key:'Q',name:'BLINDSIDE'},{key:'E',name:'GATECRASH'},{key:'C',name:'FAKEOUT'},{key:'X',name:'DIMENSIONAL DRIFT'}]
+};
+// The panel view and the fullscreen/lightbox view can both be mounted at
+// once, each with its own setupDrawing() instance and its own private
+// renderMarkers() closure over the same shared mapData.agents. Without
+// this, deleting or moving a marker in one view leaves the other showing
+// stale markers until something else happens to trigger a refresh. Each
+// instance registers its renderMarkers here and every agents-array
+// mutation calls refreshAllAgentViews() so both stay in sync immediately.
+var agentsRenderers = [];
+function refreshAllAgentViews(){
+  agentsRenderers.forEach(function(fn){ fn(); });
+}
+
+// ---- live mid-gesture preview (drawing a stroke / dragging an agent) ----
+// Separate from the authoritative save/sync path (flushSave -> pushMapToCloud
+// -> startCloudSync), which only ever carries a *finished* stroke or a
+// marker's *final* position. This layer broadcasts in-progress positions at
+// a throttled rate to a small, ephemeral per-map "live" doc so other
+// viewers see the pen moving / the icon sliding in real time, without
+// writing every single pointermove into the real strat data. A random
+// per-tab id lets each client ignore the echo of its own broadcasts.
+var CLIENT_ID = Math.random().toString(36).slice(2) + '_' + Date.now().toString(36);
+var LIVE_THROTTLE_MS = 90;
+var liveDrawRedraws = [];        // one refresh fn per currently-open drawing view
+function refreshAllLiveDrawing(){ liveDrawRedraws.forEach(function(fn){ fn(); }); }
+var liveIncomingStrokes = [];    // [{clientId,color,width,mode,points}] — other clients' in-progress strokes on THIS map
+var liveIncomingAgentGhosts = []; // [{clientId,agentId,x,y}] — other clients' in-progress drags on THIS map
+var liveIncomingAbilityGhosts = []; // [{clientId,abilityId,x,y}] — other clients' in-progress ability drags on THIS map
+
+function agentImgSrc(id){
+  return 'Agents/' + id.charAt(0).toUpperCase() + id.slice(1) + '.png';
+}
+function abilityImgSrc(agentId, key){
+  return 'Abilities/' + agentId.charAt(0).toUpperCase() + agentId.slice(1) + '/' + key + '.png';
+}
+function abilityMeta(agentId, key){
+  var list = AGENT_ABILITIES[agentId] || [];
+  for (var i=0;i<list.length;i++){ if (list[i].key===key) return list[i]; }
+  return {key:key, name:key};
+}
+// Small cache so re-rendering a saved diagram doesn't re-fetch the same
+// agent icon over and over across strats/maps. Never rejects — a failed
+// icon load resolves to null so one bad image can't sink the whole render.
+var agentImageCache = {};
+function loadAgentImageEl(src){
+  if (!agentImageCache[src]){
+    agentImageCache[src] = new Promise(function(resolve){
+      var im = new Image();
+      im.onload = function(){ resolve(im); };
+      im.onerror = function(){ resolve(null); };
+      im.src = src;
+    });
+  }
+  return agentImageCache[src];
+}
+
+// Redraws a saved diagram (strokes + agent positions, from entry.snapshot)
+// onto a <canvas> at whatever size that canvas currently is — used for both
+// the small entry-card thumbnail and the big strat viewer. Vector data
+// means this always looks crisp, unlike a fixed-resolution PNG would.
+function renderSnapshotCanvas(canvas, snapshot, minimapSrc){
+  var img = new Image();
+  img.onload = function(){
+    var w = img.naturalWidth || 1024, h = img.naturalHeight || 1024;
+    canvas.width = w; canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+
+    (snapshot.strokes || []).forEach(function(stroke){
+      if (!stroke.points || stroke.points.length < 1) return;
+      ctx.globalCompositeOperation = stroke.mode === 'erase' ? 'destination-out' : 'source-over';
+      ctx.strokeStyle = stroke.color || DRAW_COLORS[0];
+      ctx.lineWidth = Math.max(1, (stroke.width || 5) * (w / DRAW_REF_W));
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      stroke.points.forEach(function(p, i){
+        var x = p[0]*w, y = p[1]*h;
+        if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      });
+      if (stroke.points.length === 1){
+        var p0 = stroke.points[0];
+        ctx.lineTo(p0[0]*w + 0.01, p0[1]*h + 0.01);
+      }
+      ctx.stroke();
+    });
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Annotation lines draw under the agent/ability markers below, same
+    // stacking as the live editable view.
+    (snapshot.lines || []).forEach(function(ln){
+      var ax = (2*ln.cx - ln.ex) * w, ay = (2*ln.cy - ln.ey) * h;
+      var bx = ln.ex * w, by = ln.ey * h;
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.lineWidth = Math.max(2, 3 * (w / DRAW_REF_W));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    });
+
+    var markers = snapshot.agents || [];
+    var abilityMarkers = snapshot.abilities || [];
+    // Both icon sets load in parallel (not one chained after the other) so
+    // adding ability icons never adds serial latency to the agent-only path.
+    Promise.all([
+      Promise.all(markers.map(function(a){ return loadAgentImageEl(agentImgSrc(a.agent)); })),
+      Promise.all(abilityMarkers.map(function(a){ return loadAgentImageEl(abilityImgSrc(a.agent, a.key)); }))
+    ]).then(function(results){
+      var icons = results[0], abIcons = results[1];
+      var r = agentMarkerDiameter(w, false) / 2; // same formula as the live on-screen marker
+      markers.forEach(function(a, i){
+        var icon = icons[i];
+        var cx = a.x*w, cy = a.y*h;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI*2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = '#0F1923';
+        ctx.fillRect(cx-r, cy-r, r*2, r*2);
+        if (icon) ctx.drawImage(icon, cx-r, cy-r, r*2, r*2);
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI*2);
+        ctx.lineWidth = Math.max(2, r*0.16);
+        ctx.strokeStyle = a.side === 'defense' ? '#0E8F80' : '#E23A49';
+        ctx.stroke();
+      });
+      // Ability icons draw on top of agent markers, smaller than agent
+      // markers and without a ring (they aren't tied to a side the way
+      // agents are, and a border made them harder to tell apart at a glance).
+      var ar = abilityMarkerDiameter(w, false) / 2;
+      abilityMarkers.forEach(function(a, i){
+        var icon = abIcons[i];
+        var cx = a.x*w, cy = a.y*h;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, ar, 0, Math.PI*2);
+        ctx.closePath();
+        ctx.clip();
+        ctx.fillStyle = '#0F1923';
+        ctx.fillRect(cx-ar, cy-ar, ar*2, ar*2);
+        if (icon) ctx.drawImage(icon, cx-ar, cy-ar, ar*2, ar*2);
+        ctx.restore();
+      });
+    });
+  };
+  img.src = minimapSrc;
+}
+
+var CATEGORIES = [
+  {key:'attackDefaults', label:'Attack Defaults', side:'attack', slotWord:'Default',
+    placeholder:'Composition & roles, timing, key callouts, how space is taken, fallback if contested…'},
+  {key:'attackExecutes', label:'Attack Executes', side:'attack', slotWord:'Execute',
+    placeholder:'Utility usage order, entry plan, site take, post-plant positions…'},
+  {key:'attackPistols', label:'Attack Pistol Rounds', side:'attack', slotWord:'Pistol Round',
+    placeholder:'Opening buy, aggression level, common first contact, eco/anti-eco tendencies after…'},
+  {key:'defenseSetups', label:'Defensive Setups', side:'defense', slotWord:'Setup',
+    placeholder:'Default positions, utility placement, rotations, retake plan, who holds where…'},
+  {key:'defensePistols', label:'Defensive Pistols', side:'defense', slotWord:'Pistol Round',
+    placeholder:'Default hold, stack tendencies, aggression, common force-buy follow-up…'}
+];
+
+var SIDES = [
+  {key:'attack', label:'Attack'},
+  {key:'defense', label:'Defense'}
+];
+
+function catsForSide(side){ return CATEGORIES.filter(function(c){ return c.side===side; }); }
+function slotLabel(cat, idx){ return cat.slotWord + ' ' + (idx+1); }
+
+/* ---------------- drawing tool ---------------- */
+
+var DRAW_COLORS = ['#FF4655', '#3ECF6B', '#4FA3FF', '#FFD447']; // red, green, blue, yellow
+var DRAW_REF_W = 1000; // reference width strokes are recorded against
+// Annotation lines (distinct from freehand strokes) are always this color —
+// there's no palette for them, so it's a constant rather than part of
+// drawTool.
+var LINE_COLOR = '#3ECF6B';
+
+// Agent marker diameter as a fraction of the frame's *current* rendered
+// width, clamped to sane bounds. This is deliberately proportional (not a
+// fixed px size) so a marker looks the same relative size whether the map
+// is shown small in the sidebar panel or blown up in the fullscreen/
+// lightbox view — a fixed px size looks right in exactly one of those and
+// wrong in the other, since a fullscreen minimap can be 2-3x wider.
+var AGENT_MARKER_RATIO = 0.035;
+function agentMarkerDiameter(frameW, coarse){
+  // Clamps raised alongside the map's own bigger max-width (see .map-body)
+  // so a wide frame — the resized sidebar panel, and especially the
+  // fullscreen/lightbox view, which can be 2-3x wider still — actually
+  // gets to render bigger markers instead of hitting the old, much
+  // lower ceiling almost immediately.
+  var minD = coarse ? 22 : 16;
+  var maxD = coarse ? 54 : 44;
+  return Math.min(maxD, Math.max(minD, frameW * AGENT_MARKER_RATIO));
+}
+// Ability icons read as sub-markers on top of the map, so they're sized a
+// bit smaller than an agent icon rather than sharing its exact diameter.
+var ABILITY_MARKER_SCALE = 0.88;
+function abilityMarkerDiameter(frameW, coarse){
+  return agentMarkerDiameter(frameW, coarse) * ABILITY_MARKER_SCALE;
+}
+var drawTool = { color: DRAW_COLORS[0], width: 5, mode: 'draw' };
+
+var ICON_ERASER = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M16 3l5 5-9.5 9.5H6L3 14.5 16 3z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M9 21h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+var ICON_UNDO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 10a9 9 0 1 1 2.6 6.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 4v6h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var ICON_CLEAR = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6L11.5 4" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+// A diagonal line with a dot at its midpoint — echoes the actual line
+// tool's own center handle, so the button reads as "place one of these".
+var ICON_LINE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 20L20 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/></svg>';
+
+function buildDrawToolbarHTML(){
+  var swatches = DRAW_COLORS.map(function(c){
+    var active = drawTool.mode==='draw' && drawTool.color===c;
+    return '<button class="draw-swatch' + (active?' active':'') + '" data-color="' + c + '" style="background:' + c + '" title="Draw" aria-label="Draw with this color"></button>';
+  }).join('');
+  return '' +
+    '<div class="draw-toolbar">' +
+      '<div class="draw-colors">' + swatches + '</div>' +
+      '<button class="draw-tool-btn' + (drawTool.mode==='erase'?' active':'') + '" data-tool="erase" title="Eraser" aria-label="Eraser">' + ICON_ERASER + '</button>' +
+      '<button class="draw-tool-btn' + (drawTool.mode==='line'?' active':'') + '" data-tool="line" title="Add a line — drag to draw it, then drag its center to move or its outer dot to rotate" aria-label="Add line">' + ICON_LINE + '</button>' +
+      '<div class="draw-thickness"><input type="range" min="2" max="20" value="' + drawTool.width + '" class="draw-width-slider"><span class="draw-width-readout">' + drawTool.width + 'px</span></div>' +
+      '<button class="draw-tool-btn" data-tool="undo" title="Undo last stroke" aria-label="Undo last stroke">' + ICON_UNDO + '</button>' +
+      '<button class="draw-tool-btn" data-tool="clear" title="Clear drawing" aria-label="Clear all drawing">' + ICON_CLEAR + '</button>' +
+    '</div>';
+}
+
+function buildAgentTrayHTML(){
+  var chips = AGENTS.map(function(a){
+    var hasAbilities = (AGENT_ABILITIES[a.id] || []).length > 0;
+    return '<div class="agent-chip-wrap">' +
+      '<button type="button" class="agent-chip" data-agent="' + a.id + '" title="' + esc(a.name) + '" aria-label="Drag ' + esc(a.name) + ' onto the map">' +
+        '<img src="' + agentImgSrc(a.id) + '" alt="" draggable="false">' +
+      '</button>' +
+      (hasAbilities ?
+        '<button type="button" class="agent-chip-abilities-toggle" data-agent="' + a.id + '" aria-label="Show ' + esc(a.name) + ' abilities" title="' + esc(a.name) + ' abilities">' +
+          '<svg width="7" height="7" viewBox="0 0 10 10"><circle cx="2" cy="5" r="1.4" fill="currentColor"/><circle cx="5" cy="5" r="1.4" fill="currentColor"/><circle cx="8" cy="5" r="1.4" fill="currentColor"/></svg>' +
+        '</button>'
+      : '') +
+    '</div>';
+  }).join('');
+  return '' +
+    '<div class="agent-tray">' +
+      '<div class="agent-tray-head">' +
+        '<div class="agent-tray-label">DRAG AGENTS ONTO THE MAP</div>' +
+        '<div class="agent-side-toggle" role="group" aria-label="New marker color">' +
+          '<button type="button" class="agent-side-btn' + (selectedAgentSide==='attack'?' active':'') + '" data-agentside="attack">ATTACK</button>' +
+          '<button type="button" class="agent-side-btn' + (selectedAgentSide==='defense'?' active':'') + '" data-agentside="defense">DEFENSE</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="agent-tray-list">' + chips + '</div>' +
+    '</div>';
+}
+
+/** Wires a canvas overlay + toolbar found inside `root` to mapData.drawing.strokes.
+ *  Returns the resize handler so the caller can remove it from window on teardown. */
+function setupDrawing(root){
+  var frame = root.querySelector('.mp-frame');
+  var toolbar = root.querySelector('.draw-toolbar');
+  if (!frame || !toolbar) return null;
+  var img = frame.querySelector('img');
+  if (!img) return null;
+
+  var canvas = document.createElement('canvas');
+  canvas.className = 'mp-canvas';
+  frame.appendChild(canvas);
+  var ctx = canvas.getContext('2d');
+  var cssW = 0, cssH = 0;
+  var isDrawing = false;
+  var current = null;
+  // Line creation (drawTool.mode==='line') is a separate gesture from a
+  // freehand stroke: only a start/end pair is tracked (no point list), and
+  // it's painted straight onto the canvas as a live rubber-band preview —
+  // exactly like `current` above — until release, when it becomes a real,
+  // permanent, draggable/rotatable line (see linesList/renderLines further
+  // down) instead of canvas ink.
+  var isPlacingLine = false;
+  var currentLine = null; // {a:[x,y], b:[x,y]}
+
+  function strokes(){
+    if (!mapData) return [];
+    if (!mapData.drawing) mapData.drawing = {strokes:[]};
+    return mapData.drawing.strokes;
+  }
+
+  function paintStroke(stroke){
+    if (!stroke.points || stroke.points.length < 1) return;
+    ctx.globalCompositeOperation = stroke.mode === 'erase' ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = stroke.color || DRAW_COLORS[0];
+    ctx.lineWidth = Math.max(1, (stroke.width || 5) * (cssW / DRAW_REF_W));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    stroke.points.forEach(function(p, i){
+      var x = p[0] * cssW, y = p[1] * cssH;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    if (stroke.points.length === 1){
+      var p0 = stroke.points[0];
+      ctx.lineTo(p0[0]*cssW + 0.01, p0[1]*cssH + 0.01);
+    }
+    ctx.stroke();
+  }
+
+  function redraw(){
+    ctx.clearRect(0, 0, cssW, cssH);
+    strokes().forEach(paintStroke);
+    if (current) paintStroke(current);
+    // Other players' strokes still in progress (not yet released), so
+    // this map's view shows the pen moving live instead of only jumping
+    // once the stroke is finished.
+    liveIncomingStrokes.forEach(paintStroke);
+    if (currentLine){
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = LINE_COLOR;
+      ctx.lineWidth = Math.max(2, 3 * (cssW / DRAW_REF_W));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(currentLine.a[0]*cssW, currentLine.a[1]*cssH);
+      ctx.lineTo(currentLine.b[0]*cssW, currentLine.b[1]*cssH);
+      ctx.stroke();
+    }
+  }
+
+  function resize(){
+    var rect = img.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    var dpr = window.devicePixelRatio || 1;
+    cssW = rect.width; cssH = rect.height;
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    redraw();
+    // agentsLayer doesn't exist yet on the very first resize() call (it's
+    // created further below) — harmless no-op until then, and correctly
+    // rescales existing markers on every resize/orientation-change after.
+    if (agentsLayer) resizeMarkerSizes();
+  }
+
+  function round4(n){ return Math.round(n*10000)/10000; }
+  function pointFromEvent(e){
+    var rect = canvas.getBoundingClientRect();
+    var x = rect.width ? (e.clientX - rect.left) / rect.width : 0;
+    var y = rect.height ? (e.clientY - rect.top) / rect.height : 0;
+    return [round4(Math.min(1, Math.max(0, x))), round4(Math.min(1, Math.max(0, y)))];
+  }
+
+  // Drawing edits must not be clobbered by a snapshot that hasn't caught up
+  // yet with a change we just made locally (e.g. an in-flight save racing a
+  // db round-trip). Rather than guessing at a timeout, keep isEditing true
+  // until the save we just triggered has actually round-tripped.
+  var pendingDrawSaves = 0;
+  function commitDrawChange(){
+    isEditing = true;
+    scheduleSave();
+    pendingDrawSaves++;
+    flushSave().then(settle, settle);
+    function settle(){
+      pendingDrawSaves = Math.max(0, pendingDrawSaves - 1);
+      if (pendingDrawSaves === 0 && !isDrawing) isEditing = false;
+    }
+  }
+
+  var lastLiveStrokeSendAt = 0;
+  function throttledPushLiveStroke(){
+    var now = Date.now();
+    if (now - lastLiveStrokeSendAt < LIVE_THROTTLE_MS) return;
+    lastLiveStrokeSendAt = now;
+    pushLiveStroke(current);
+  }
+
+  function endStroke(){
+    if (!isDrawing) return;
+    isDrawing = false;
+    if (current && current.points.length > 0){
+      strokes().push(current);
+      commitDrawChange();
+    } else if (pendingDrawSaves === 0){
+      isEditing = false;
+    }
+    current = null;
+    redraw();
+    pushLiveStroke(null); // the real stroke is committed now — clear our live preview
+  }
+
+  // Finalizes a line placement gesture (drawTool.mode==='line'): turns the
+  // rubber-band a->b preview into a real line object — center = the
+  // midpoint, edge = the release point b (so the opposite end is exactly
+  // the reflection of the edge through the center, keeping that invariant
+  // true from the moment the line is born). A drag too short to have been
+  // deliberate (an accidental tap) is discarded rather than leaving a
+  // zero-length line nobody can see or grab.
+  function endLinePlacement(){
+    if (!isPlacingLine) return;
+    isPlacingLine = false;
+    var madeOne = false;
+    if (currentLine){
+      var a = currentLine.a, b = currentLine.b;
+      if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 0.012){
+        linesList().push({
+          id: genId('line'),
+          cx: round4((a[0]+b[0])/2), cy: round4((a[1]+b[1])/2),
+          ex: round4(b[0]), ey: round4(b[1])
+        });
+        madeOne = true;
+      }
+    }
+    currentLine = null;
+    if (madeOne){
+      commitDrawChange();
+      refreshAllAgentViews(); // renderLines is registered alongside renderMarkers — see below
+    } else if (pendingDrawSaves === 0){
+      isEditing = false;
+    }
+    redraw();
+  }
+
+  canvas.addEventListener('pointerdown', function(e){
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    // Defensive re-size: if the minimap image finished loading after our
+    // last resize() but before any window-resize/load event caught it,
+    // this makes sure we're drawing against correct, current dimensions
+    // rather than a stale/zeroed canvas.
+    if (!cssW || !cssH) resize();
+    if (!cssW || !cssH) return; // still not laid out — nothing sane to draw yet
+    if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch(err){} }
+    if (drawTool.mode === 'line'){
+      isPlacingLine = true;
+      isEditing = true;
+      var startPt = pointFromEvent(e);
+      currentLine = { a: startPt, b: startPt };
+      redraw();
+      return;
+    }
+    isDrawing = true;
+    isEditing = true;
+    current = { color: drawTool.color, width: drawTool.width, mode: drawTool.mode, points: [pointFromEvent(e)] };
+    redraw();
+  });
+  canvas.addEventListener('pointermove', function(e){
+    if (isPlacingLine && currentLine){
+      currentLine.b = pointFromEvent(e);
+      redraw();
+      return;
+    }
+    if (!isDrawing || !current) return;
+    var pt = pointFromEvent(e);
+    var last = current.points[current.points.length - 1];
+    if (!last || Math.hypot((pt[0]-last[0])*cssW, (pt[1]-last[1])*cssH) > 1.2){
+      current.points.push(pt);
+      redraw();
+      throttledPushLiveStroke();
+    }
+  });
+  function canvasPointerUp(){
+    if (isPlacingLine) endLinePlacement(); else endStroke();
+  }
+  canvas.addEventListener('pointerup', canvasPointerUp);
+  canvas.addEventListener('pointercancel', canvasPointerUp);
+  canvas.addEventListener('lostpointercapture', canvasPointerUp);
+  // Safety net: if the pointer is released outside the canvas and capture
+  // didn't take for some reason, the stroke (or line) must still be
+  // committed — otherwise it renders correctly until the next redraw, then
+  // vanishes.
+  var windowPointerUp = function(){ if (isDrawing) endStroke(); else if (isPlacingLine) endLinePlacement(); };
+  window.addEventListener('pointerup', windowPointerUp);
+  window.addEventListener('blur', windowPointerUp);
+
+  toolbar.querySelectorAll('.draw-swatch').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      drawTool.color = btn.getAttribute('data-color');
+      drawTool.mode = 'draw';
+      syncToolbarUI();
+    });
+  });
+  var eraseBtn = toolbar.querySelector('[data-tool="erase"]');
+  eraseBtn.addEventListener('click', function(){
+    drawTool.mode = 'erase';
+    syncToolbarUI();
+  });
+  var lineBtn = toolbar.querySelector('[data-tool="line"]');
+  lineBtn.addEventListener('click', function(){
+    drawTool.mode = 'line';
+    syncToolbarUI();
+  });
+  toolbar.querySelector('[data-tool="undo"]').addEventListener('click', function(){
+    strokes().pop();
+    commitDrawChange();
+    redraw();
+  });
+  toolbar.querySelector('[data-tool="clear"]').addEventListener('click', function(){
+    if (mapData && mapData.drawing) mapData.drawing.strokes = [];
+    if (mapData) mapData.agents = [];
+    if (mapData) mapData.abilities = [];
+    if (mapData) mapData.lines = [];
+    commitDrawChange();
+    redraw();
+    refreshAllAgentViews();
+  });
+  var slider = toolbar.querySelector('.draw-width-slider');
+  slider.addEventListener('input', function(){
+    drawTool.width = +slider.value;
+    toolbar.querySelector('.draw-width-readout').textContent = drawTool.width + 'px';
+  });
+
+  function syncToolbarUI(){
+    toolbar.querySelectorAll('.draw-swatch').forEach(function(b){
+      b.classList.toggle('active', drawTool.mode==='draw' && b.getAttribute('data-color')===drawTool.color);
+    });
+    eraseBtn.classList.toggle('active', drawTool.mode==='erase');
+    lineBtn.classList.toggle('active', drawTool.mode==='line');
+  }
+
+  window.addEventListener('resize', resize);
+  // The minimap image can still be loading (real network images especially)
+  // when this panel is first built, so the very first resize() call above
+  // may find a 0x0 rect and bail — leaving the canvas at its default pixel
+  // size until something else happens to resize the window. Re-run resize()
+  // once the image's real dimensions are actually available, so the canvas
+  // gets sized correctly right away instead of only on the next accidental
+  // window resize (which is also when old, wrongly-scaled strokes would
+  // suddenly "pop back" at the correct size, looking like new strokes wipe
+  // out old ones).
+  img.addEventListener('load', resize);
+  resize();
+
+  /* ---------------- annotation lines ---------------- */
+  // Appended to `frame` before agentsLayer so agent/ability markers stack
+  // visually on top of lines, not under them.
+  var linesLayer = document.createElement('div');
+  linesLayer.className = 'mp-lines-layer';
+  frame.appendChild(linesLayer);
+
+  /* ---------------- agent markers ---------------- */
+  // Positions are stored as 0..1 fractions of the frame, same convention as
+  // stroke points, so they stay correctly placed at any frame size without
+  // needing their own resize handling (plain CSS percentages do that).
+
+  var agentsLayer = document.createElement('div');
+  agentsLayer.className = 'mp-agents-layer';
+  frame.appendChild(agentsLayer);
+  var isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+
+  function agentsList(){
+    if (!mapData) return [];
+    if (!Array.isArray(mapData.agents)) mapData.agents = [];
+    return mapData.agents;
+  }
+  function abilitiesList(){
+    if (!mapData) return [];
+    if (!Array.isArray(mapData.abilities)) mapData.abilities = [];
+    return mapData.abilities;
+  }
+  function agentMeta(id){
+    for (var i=0;i<AGENTS.length;i++){ if (AGENTS[i].id===id) return AGENTS[i]; }
+    return {id:id, name:id};
+  }
+  function clampPct(n){ return Math.min(1, Math.max(0, n)); }
+
+  function resizeMarkerSizes(){
+    var d = agentMarkerDiameter(cssW, isCoarsePointer) + 'px';
+    var ad = abilityMarkerDiameter(cssW, isCoarsePointer) + 'px';
+    Array.prototype.forEach.call(agentsLayer.children, function(el){
+      var size = el.classList.contains('ability-marker') ? ad : d;
+      el.style.width = size;
+      el.style.height = size;
+    });
+  }
+
+  function renderMarkers(){
+    agentsLayer.innerHTML = '';
+    var d = agentMarkerDiameter(cssW, isCoarsePointer) + 'px';
+    agentsList().forEach(function(a){
+      var meta = agentMeta(a.agent);
+      var el = document.createElement('div');
+      el.className = 'agent-marker side-' + a.side;
+      el.style.left = (a.x*100) + '%';
+      el.style.top = (a.y*100) + '%';
+      el.style.width = d;
+      el.style.height = d;
+      el.innerHTML =
+        '<img src="' + agentImgSrc(a.agent) + '" alt="' + esc(meta.name) + '" draggable="false">' +
+        '<button type="button" class="agent-marker-remove" aria-label="Remove ' + esc(meta.name) + '" title="Remove ' + esc(meta.name) + '">' +
+          '<svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+        '</button>';
+      agentsLayer.appendChild(el);
+      wireMarkerDrag(el, a.id);
+    });
+    var ad = abilityMarkerDiameter(cssW, isCoarsePointer) + 'px';
+    abilitiesList().forEach(function(a){
+      var meta = abilityMeta(a.agent, a.key);
+      var el = document.createElement('div');
+      el.className = 'ability-marker';
+      el.style.left = (a.x*100) + '%';
+      el.style.top = (a.y*100) + '%';
+      el.style.width = ad;
+      el.style.height = ad;
+      el.innerHTML =
+        '<img src="' + abilityImgSrc(a.agent, a.key) + '" alt="' + esc(meta.name) + '" draggable="false">' +
+        '<button type="button" class="ability-marker-remove" aria-label="Remove ' + esc(meta.name) + '" title="Remove ' + esc(meta.name) + '">' +
+          '<svg width="8" height="8" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+        '</button>';
+      agentsLayer.appendChild(el);
+      wireAbilityMarkerDrag(el, a.id);
+    });
+    renderLiveAgentGhosts(); // agentsLayer.innerHTML was just wiped — put them back
+    renderLiveAbilityGhosts();
+  }
+
+  // Other players' agent markers still mid-drag (not yet released). Drawn
+  // as a separate, non-interactive layer on top of the real markers so a
+  // real re-render (renderMarkers) never has to know about them — it just
+  // calls this again after it rebuilds.
+  function renderLiveAgentGhosts(){
+    Array.prototype.slice.call(agentsLayer.querySelectorAll('.agent-live-ghost')).forEach(function(g){ g.remove(); });
+    if (!liveIncomingAgentGhosts.length) return;
+    var d = agentMarkerDiameter(cssW, isCoarsePointer) + 'px';
+    liveIncomingAgentGhosts.forEach(function(g){
+      var rec = agentsList().filter(function(a){ return a.id===g.agentId; })[0];
+      if (!rec) return; // marker not created on our side yet — skip rather than guess its side/art
+      var meta = agentMeta(rec.agent);
+      var el = document.createElement('div');
+      el.className = 'agent-marker agent-live-ghost side-' + rec.side;
+      el.style.left = (g.x*100) + '%';
+      el.style.top = (g.y*100) + '%';
+      el.style.width = d;
+      el.style.height = d;
+      el.innerHTML = '<img src="' + agentImgSrc(rec.agent) + '" alt="' + esc(meta.name) + '" draggable="false">';
+      agentsLayer.appendChild(el);
+    });
+  }
+
+  function removeAgentById(id){
+    var list = agentsList();
+    var idx = -1;
+    for (var i=0;i<list.length;i++){ if (list[i].id===id){ idx = i; break; } }
+    if (idx > -1){ list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
+    return false;
+  }
+
+  // Other players' ability markers still mid-drag — same idea as
+  // renderLiveAgentGhosts, kept as its own non-interactive layer so a real
+  // renderMarkers() rebuild doesn't need to know about it.
+  function renderLiveAbilityGhosts(){
+    Array.prototype.slice.call(agentsLayer.querySelectorAll('.ability-live-ghost')).forEach(function(g){ g.remove(); });
+    if (!liveIncomingAbilityGhosts.length) return;
+    var d = abilityMarkerDiameter(cssW, isCoarsePointer) + 'px';
+    liveIncomingAbilityGhosts.forEach(function(g){
+      var rec = abilitiesList().filter(function(a){ return a.id===g.abilityId; })[0];
+      if (!rec) return; // marker not created on our side yet — skip rather than guess its art
+      var meta = abilityMeta(rec.agent, rec.key);
+      var el = document.createElement('div');
+      el.className = 'ability-marker ability-live-ghost';
+      el.style.left = (g.x*100) + '%';
+      el.style.top = (g.y*100) + '%';
+      el.style.width = d;
+      el.style.height = d;
+      el.innerHTML = '<img src="' + abilityImgSrc(rec.agent, rec.key) + '" alt="' + esc(meta.name) + '" draggable="false">';
+      agentsLayer.appendChild(el);
+    });
+  }
+
+  function removeAbilityById(id){
+    var list = abilitiesList();
+    var idx = -1;
+    for (var i=0;i<list.length;i++){ if (list[i].id===id){ idx = i; break; } }
+    if (idx > -1){ list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
+    return false;
+  }
+
+  function wireAbilityMarkerDrag(el, id){
+    var dragging = false;
+    var lastAbilityLiveSendAt = 0;
+    function throttledPushLiveAbilityDrag(pos){
+      var now = Date.now();
+      if (now - lastAbilityLiveSendAt < LIVE_THROTTLE_MS) return;
+      lastAbilityLiveSendAt = now;
+      pushLiveAbilityDrag(id, pos);
+    }
+    function move(e){
+      var rect = frame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var overF = overFrame(e);
+      el.classList.toggle('will-delete', !overF);
+      var x = clampPct((e.clientX - rect.left) / rect.width);
+      var y = clampPct((e.clientY - rect.top) / rect.height);
+      var rec = abilitiesList().filter(function(a){ return a.id===id; })[0];
+      if (!rec) return;
+      rec.x = round4(x); rec.y = round4(y);
+      el.style.left = (x*100) + '%';
+      el.style.top = (y*100) + '%';
+      throttledPushLiveAbilityDrag(overF ? {x: rec.x, y: rec.y} : null);
+    }
+    el.addEventListener('pointerdown', function(e){
+      if (e.target.closest('.ability-marker-remove')) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', function(e){ if (dragging) move(e); });
+    function finish(e, allowDelete){
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging', 'will-delete');
+      pushLiveAbilityDrag(id, null); // the real position is committed now — clear the live ghost
+      if (allowDelete && e && typeof e.clientX === 'number' && !overFrame(e)){
+        removeAbilityById(id);
+        return;
+      }
+      commitDrawChange();
+      refreshAllAgentViews();
+    }
+    el.addEventListener('pointerup', function(e){ finish(e, true); });
+    el.addEventListener('pointercancel', function(e){ finish(e, false); });
+    el.querySelector('.ability-marker-remove').addEventListener('click', function(e){
+      e.stopPropagation();
+      removeAbilityById(id);
+    });
+  }
+
+  function wireMarkerDrag(el, id){
+    var dragging = false;
+    var lastAgentLiveSendAt = 0;
+    function throttledPushLiveAgentDrag(pos){
+      var now = Date.now();
+      if (now - lastAgentLiveSendAt < LIVE_THROTTLE_MS) return;
+      lastAgentLiveSendAt = now;
+      pushLiveAgentDrag(id, pos);
+    }
+    function move(e){
+      var rect = frame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      // Dragged clear of the map — mark it for deletion (like dragging an
+      // icon off the dock) but keep tracking the pointer so letting go
+      // back over the map cancels the delete.
+      var overF = overFrame(e);
+      el.classList.toggle('will-delete', !overF);
+      var x = clampPct((e.clientX - rect.left) / rect.width);
+      var y = clampPct((e.clientY - rect.top) / rect.height);
+      var rec = agentsList().filter(function(a){ return a.id===id; })[0];
+      if (!rec) return;
+      rec.x = round4(x); rec.y = round4(y);
+      el.style.left = (x*100) + '%';
+      el.style.top = (y*100) + '%';
+      // Only broadcast a live ghost while it's actually over the map —
+      // once it's flying off to be deleted there's nothing useful to show.
+      throttledPushLiveAgentDrag(overF ? {x: rec.x, y: rec.y} : null);
+    }
+    el.addEventListener('pointerdown', function(e){
+      if (e.target.closest('.agent-marker-remove')) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', function(e){ if (dragging) move(e); });
+    // Releasing outside the map deletes the marker, like throwing it away;
+    // pointercancel (an interrupted gesture, not a deliberate drop) never
+    // deletes — it just leaves the marker at its last position.
+    function finish(e, allowDelete){
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging', 'will-delete');
+      pushLiveAgentDrag(id, null); // the real position is committed now — clear the live ghost
+      if (allowDelete && e && typeof e.clientX === 'number' && !overFrame(e)){
+        removeAgentById(id);
+        return;
+      }
+      commitDrawChange();
+      refreshAllAgentViews();
+    }
+    el.addEventListener('pointerup', function(e){ finish(e, true); });
+    el.addEventListener('pointercancel', function(e){ finish(e, false); });
+    el.querySelector('.agent-marker-remove').addEventListener('click', function(e){
+      e.stopPropagation();
+      removeAgentById(id);
+    });
+  }
+
+  /* ---------------- annotation lines ---------------- */
+  // A line is {id, cx, cy, ex, ey} — center + one edge point, both 0..1
+  // frame fractions. The rendered segment always runs from the edge to its
+  // reflection through the center, so cx/cy stays the true midpoint no
+  // matter how the edge has been dragged.
+  function linesList(){
+    if (!mapData) return [];
+    if (!Array.isArray(mapData.lines)) mapData.lines = [];
+    return mapData.lines;
+  }
+
+  function positionLineSegment(seg, ln){
+    var ax = 2*ln.cx - ln.ex, ay = 2*ln.cy - ln.ey;
+    var dx = ln.ex - ax, dy = ln.ey - ay;
+    var lenPct = Math.hypot(dx, dy) * 100;
+    var angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    seg.style.left = (ax*100) + '%';
+    seg.style.top = (ay*100) + '%';
+    seg.style.width = lenPct + '%';
+    seg.style.transform = 'rotate(' + angle + 'deg)';
+  }
+
+  // Repositions one line's DOM (segment + both handles) in place, without
+  // rebuilding the whole layer — used on every pointermove of a drag so
+  // dragging stays smooth even with several lines on the map.
+  function updateLineVisual(id){
+    var ln = linesList().filter(function(l){ return l.id===id; })[0];
+    if (!ln) return;
+    var seg = linesLayer.querySelector('.line-segment[data-line-id="' + id + '"]');
+    var centerEl = linesLayer.querySelector('.line-handle-center[data-line-id="' + id + '"]');
+    var edgeEl = linesLayer.querySelector('.line-handle-edge[data-line-id="' + id + '"]');
+    if (seg) positionLineSegment(seg, ln);
+    if (centerEl){ centerEl.style.left = (ln.cx*100)+'%'; centerEl.style.top = (ln.cy*100)+'%'; }
+    if (edgeEl){ edgeEl.style.left = (ln.ex*100)+'%'; edgeEl.style.top = (ln.ey*100)+'%'; }
+  }
+
+  function removeLineById(id){
+    var list = linesList();
+    var idx = -1;
+    for (var i=0;i<list.length;i++){ if (list[i].id===id){ idx = i; break; } }
+    if (idx > -1){ list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
+    return false;
+  }
+
+  // Dragging the CENTER handle translates the whole line (both the visible
+  // edge point and the implied opposite end move together, rigidly) and —
+  // like an agent/ability marker — can delete it: drag it clear of the map
+  // and let go, or use its X button.
+  function wireLineCenterDrag(el, id){
+    var dragging = false;
+    function move(e){
+      var rect = frame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var overF = overFrame(e);
+      el.classList.toggle('will-delete', !overF);
+      var x = clampPct((e.clientX - rect.left) / rect.width);
+      var y = clampPct((e.clientY - rect.top) / rect.height);
+      var rec = linesList().filter(function(l){ return l.id===id; })[0];
+      if (!rec) return;
+      var dx = x - rec.cx, dy = y - rec.cy;
+      rec.cx = round4(x); rec.cy = round4(y);
+      rec.ex = round4(clampPct(rec.ex + dx)); rec.ey = round4(clampPct(rec.ey + dy));
+      updateLineVisual(id);
+    }
+    el.addEventListener('pointerdown', function(e){
+      if (e.target.closest('.line-handle-remove')) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', function(e){ if (dragging) move(e); });
+    function finish(e, allowDelete){
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging', 'will-delete');
+      if (allowDelete && e && typeof e.clientX === 'number' && !overFrame(e)){
+        removeLineById(id);
+        return;
+      }
+      commitDrawChange();
+    }
+    el.addEventListener('pointerup', function(e){ finish(e, true); });
+    el.addEventListener('pointercancel', function(e){ finish(e, false); });
+    el.querySelector('.line-handle-remove').addEventListener('click', function(e){
+      e.stopPropagation();
+      removeLineById(id);
+    });
+  }
+
+  // Dragging the EDGE handle only ever moves the edge point itself — the
+  // center is never touched here, so the line spins (and can lengthen or
+  // shorten) around a pivot that stays exactly where it was.
+  function wireLineEdgeDrag(el, id){
+    var dragging = false;
+    function move(e){
+      var rect = frame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      var x = clampPct((e.clientX - rect.left) / rect.width);
+      var y = clampPct((e.clientY - rect.top) / rect.height);
+      var rec = linesList().filter(function(l){ return l.id===id; })[0];
+      if (!rec) return;
+      rec.ex = round4(x); rec.ey = round4(y);
+      updateLineVisual(id);
+    }
+    el.addEventListener('pointerdown', function(e){
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragging = true;
+      try { el.setPointerCapture(e.pointerId); } catch(err){}
+      el.classList.add('dragging');
+    });
+    el.addEventListener('pointermove', function(e){ if (dragging) move(e); });
+    function finish(){
+      if (!dragging) return;
+      dragging = false;
+      el.classList.remove('dragging');
+      commitDrawChange();
+    }
+    el.addEventListener('pointerup', finish);
+    el.addEventListener('pointercancel', finish);
+  }
+
+  function renderLines(){
+    linesLayer.innerHTML = '';
+    linesList().forEach(function(ln){
+      var seg = document.createElement('div');
+      seg.className = 'line-segment';
+      seg.setAttribute('data-line-id', ln.id);
+      positionLineSegment(seg, ln);
+      linesLayer.appendChild(seg);
+
+      var centerEl = document.createElement('div');
+      centerEl.className = 'line-handle line-handle-center';
+      centerEl.setAttribute('data-line-id', ln.id);
+      centerEl.style.left = (ln.cx*100) + '%';
+      centerEl.style.top = (ln.cy*100) + '%';
+      centerEl.innerHTML = '<button type="button" class="line-handle-remove" aria-label="Remove line" title="Remove line">' +
+        '<svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+      '</button>';
+      linesLayer.appendChild(centerEl);
+      wireLineCenterDrag(centerEl, ln.id);
+
+      var edgeEl = document.createElement('div');
+      edgeEl.className = 'line-handle line-handle-edge';
+      edgeEl.setAttribute('data-line-id', ln.id);
+      edgeEl.style.left = (ln.ex*100) + '%';
+      edgeEl.style.top = (ln.ey*100) + '%';
+      linesLayer.appendChild(edgeEl);
+      wireLineEdgeDrag(edgeEl, ln.id);
+    });
+  }
+
+  renderMarkers();
+  agentsRenderers.push(renderMarkers);
+  renderLines();
+  agentsRenderers.push(renderLines); // shared "refresh every overlay view" list — despite the name it's generic
+
+  // Repaint both the live-preview stroke overlay and the live agent-drag
+  // ghosts for this view — called whenever a new live update arrives from
+  // another client (applyIncomingLive, fed by startCloudSync's onSnapshot).
+  function refreshLiveOverlay(){
+    redraw();
+    renderLiveAgentGhosts();
+    renderLiveAbilityGhosts();
+  }
+  liveDrawRedraws.push(refreshLiveOverlay);
+
+  // Dragging an agent (or an ability, from its hover HUD) in from the tray.
+  // Built on Pointer Events (not the HTML5 Drag and Drop API) so it works
+  // the same on touch as with a mouse. dragKind tells trayEnd which list to
+  // push the new marker onto once it's released over the map.
+  var tray = root.querySelector('.agent-tray');
+  var ghostEl = null;
+  var trayPointerId = null;
+  var dragKind = null;       // 'agent' | 'ability'
+  var dragAbilityKey = null; // set only when dragKind === 'ability'
+
+  function removeGhost(){
+    if (ghostEl && ghostEl.parentNode) ghostEl.parentNode.removeChild(ghostEl);
+    ghostEl = null;
+  }
+  function overFrame(e){
+    var rect = frame.getBoundingClientRect();
+    return rect.width>0 && e.clientX>=rect.left && e.clientX<=rect.right && e.clientY>=rect.top && e.clientY<=rect.bottom;
+  }
+  function trayMove(e){
+    if (trayPointerId === null || e.pointerId !== trayPointerId) return;
+    if (ghostEl){ ghostEl.style.left = e.clientX+'px'; ghostEl.style.top = e.clientY+'px'; }
+    frame.classList.toggle('agent-drop-target', overFrame(e));
+  }
+  function trayEnd(e){
+    if (trayPointerId === null || e.pointerId !== trayPointerId) return;
+    trayPointerId = null;
+    frame.classList.remove('agent-drop-target');
+    if (ghostEl && overFrame(e)){
+      var rect = frame.getBoundingClientRect();
+      var x = clampPct((e.clientX - rect.left) / rect.width);
+      var y = clampPct((e.clientY - rect.top) / rect.height);
+      if (dragKind === 'ability'){
+        abilitiesList().push({id: genId('ability'), agent: ghostEl.getAttribute('data-agent'), key: dragAbilityKey, x: round4(x), y: round4(y)});
+      } else {
+        agentsList().push({id: genId('agent'), agent: ghostEl.getAttribute('data-agent'), side: selectedAgentSide, x: round4(x), y: round4(y)});
+      }
+      commitDrawChange();
+      refreshAllAgentViews();
+    }
+    removeGhost();
+    dragKind = null;
+    dragAbilityKey = null;
+    window.removeEventListener('pointermove', trayMove);
+    window.removeEventListener('pointerup', trayEnd);
+    window.removeEventListener('pointercancel', trayEnd);
+  }
+
+  // ---- hover-to-reveal ability HUD ----
+  // One shared floating popover per mounted view (panel / lightbox each get
+  // their own), repositioned and repopulated for whichever chip triggered
+  // it. Desktop: mouseenter/mouseleave on the chip itself. Touch: hover
+  // doesn't exist, so a small corner badge on the chip (see CSS) toggles it
+  // instead, without interfering with the chip's own drag-to-place gesture.
+  var abilityHud = null;
+  var hudHideTimer = null;
+  var hudAgentId = null;
+  function ensureAbilityHud(){
+    if (abilityHud) return abilityHud;
+    abilityHud = document.createElement('div');
+    abilityHud.className = 'ability-hud';
+    document.body.appendChild(abilityHud);
+    abilityHud.addEventListener('mouseenter', function(){ clearTimeout(hudHideTimer); });
+    abilityHud.addEventListener('mouseleave', function(){ hideAbilityHudSoon(); });
+    return abilityHud;
+  }
+  function positionAbilityHud(chip){
+    var hud = abilityHud;
+    var r = chip.getBoundingClientRect();
+    var hb = hud.getBoundingClientRect();
+    var cx = r.left + r.width/2;
+    var top = r.top - hb.height - 4;
+    if (top < 4) top = r.bottom + 4;
+    var left = Math.min(Math.max(8, cx - hb.width/2), window.innerWidth - hb.width - 8);
+    hud.style.left = Math.max(4, left) + 'px';
+    hud.style.top = top + 'px';
+  }
+  function wireAbilityHudItems(hud){
+    Array.prototype.forEach.call(hud.querySelectorAll('.ability-hud-item'), function(item){
+      item.addEventListener('pointerdown', function(e){
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        clearTimeout(hudHideTimer);
+        trayPointerId = e.pointerId;
+        dragKind = 'ability';
+        var agentId = item.getAttribute('data-agent');
+        dragAbilityKey = item.getAttribute('data-key');
+        ghostEl = document.createElement('div');
+        ghostEl.className = 'ability-drag-ghost';
+        ghostEl.setAttribute('data-agent', agentId);
+        ghostEl.innerHTML = '<img src="' + abilityImgSrc(agentId, dragAbilityKey) + '" alt="">';
+        var gd = abilityMarkerDiameter(cssW, isCoarsePointer);
+        ghostEl.style.width = gd + 'px';
+        ghostEl.style.height = gd + 'px';
+        ghostEl.style.marginLeft = (-gd/2) + 'px';
+        ghostEl.style.marginTop = (-gd/2) + 'px';
+        ghostEl.style.left = e.clientX+'px';
+        ghostEl.style.top = e.clientY+'px';
+        document.body.appendChild(ghostEl);
+        window.addEventListener('pointermove', trayMove);
+        window.addEventListener('pointerup', trayEnd);
+        window.addEventListener('pointercancel', trayEnd);
+        hud.classList.remove('open');
+        hudAgentId = null;
+      });
+    });
+  }
+  function showAbilityHud(chip, agentId){
+    var abilities = AGENT_ABILITIES[agentId] || [];
+    if (!abilities.length) return;
+    clearTimeout(hudHideTimer);
+    var hud = ensureAbilityHud();
+    hudAgentId = agentId;
+    hud.innerHTML = abilities.map(function(ab){
+      return '<button type="button" class="ability-hud-item" data-agent="' + agentId + '" data-key="' + ab.key + '" title="' + esc(ab.name) + '" aria-label="Drag ' + esc(ab.name) + ' onto the map">' +
+        '<img src="' + abilityImgSrc(agentId, ab.key) + '" alt="" draggable="false">' +
+      '</button>';
+    }).join('');
+    hud.classList.add('open');
+    positionAbilityHud(chip);
+    wireAbilityHudItems(hud);
+  }
+  function hideAbilityHudSoon(){
+    clearTimeout(hudHideTimer);
+    hudHideTimer = setTimeout(function(){
+      if (abilityHud) abilityHud.classList.remove('open');
+      hudAgentId = null;
+    }, 500);
+  }
+
+  if (tray){
+    Array.prototype.forEach.call(tray.querySelectorAll('.agent-chip'), function(chip){
+      var agentId = chip.getAttribute('data-agent');
+      if (!isCoarsePointer){
+        chip.addEventListener('mouseenter', function(){ showAbilityHud(chip, agentId); });
+        chip.addEventListener('mouseleave', function(){ hideAbilityHudSoon(); });
+      }
+      chip.addEventListener('pointerdown', function(e){
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        trayPointerId = e.pointerId;
+        dragKind = 'agent';
+        ghostEl = document.createElement('div');
+        ghostEl.className = 'agent-drag-ghost side-' + selectedAgentSide;
+        ghostEl.setAttribute('data-agent', agentId);
+        ghostEl.innerHTML = '<img src="' + agentImgSrc(agentId) + '" alt="">';
+        var gd = agentMarkerDiameter(cssW, isCoarsePointer);
+        ghostEl.style.width = gd + 'px';
+        ghostEl.style.height = gd + 'px';
+        ghostEl.style.marginLeft = (-gd/2) + 'px';
+        ghostEl.style.marginTop = (-gd/2) + 'px';
+        ghostEl.style.left = e.clientX+'px';
+        ghostEl.style.top = e.clientY+'px';
+        document.body.appendChild(ghostEl);
+        window.addEventListener('pointermove', trayMove);
+        window.addEventListener('pointerup', trayEnd);
+        window.addEventListener('pointercancel', trayEnd);
+      });
+    });
+    // Touch: the corner badge (hidden on fine-pointer devices via CSS)
+    // toggles the same HUD that hover shows on desktop.
+    Array.prototype.forEach.call(tray.querySelectorAll('.agent-chip-abilities-toggle'), function(toggle){
+      var agentId = toggle.getAttribute('data-agent');
+      var chip = toggle.parentNode.querySelector('.agent-chip');
+      toggle.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+      toggle.addEventListener('click', function(e){
+        e.stopPropagation();
+        if (abilityHud && abilityHud.classList.contains('open') && hudAgentId === agentId){
+          abilityHud.classList.remove('open');
+          hudAgentId = null;
+        } else {
+          showAbilityHud(chip, agentId);
+        }
+      });
+    });
+    Array.prototype.forEach.call(tray.querySelectorAll('.agent-side-btn'), function(btn){
+      btn.addEventListener('click', function(){
+        selectedAgentSide = btn.getAttribute('data-agentside');
+        Array.prototype.forEach.call(tray.querySelectorAll('.agent-side-btn'), function(b){
+          b.classList.toggle('active', b === btn);
+        });
+      });
+    });
+  }
+
+  /* ---------------- save current view as a diagram ---------------- */
+  // Captures the map's CURRENT strokes + agent positions as plain vector
+  // data (a deep-cloned snapshot), not a rendered picture. Unlike a PNG
+  // this is a few hundred bytes regardless of complexity, so it syncs to
+  // shared players exactly like the rest of the strat book instead of
+  // being too big for Firestore — and renderSnapshotCanvas() redraws it
+  // crisp at whatever size it's shown, phone or desktop.
+  function captureSnapshot(){
+    return {
+      strokes: JSON.parse(JSON.stringify(strokes())),
+      agents: JSON.parse(JSON.stringify(agentsList())),
+      abilities: JSON.parse(JSON.stringify(abilitiesList())),
+      lines: JSON.parse(JSON.stringify(linesList()))
+    };
+  }
+
+  var snapshotBtn = root.querySelector('#mpSnapshotBtn');
+  if (snapshotBtn){
+    snapshotBtn.addEventListener('click', function(){
+      if (snapshotBtn.disabled) return;
+      showAttachSnapshotModal(captureSnapshot());
+    });
+  }
+
+  return function teardown(){
+    window.removeEventListener('resize', resize);
+    img.removeEventListener('load', resize);
+    window.removeEventListener('pointerup', windowPointerUp);
+    window.removeEventListener('blur', windowPointerUp);
+    window.removeEventListener('pointermove', trayMove);
+    window.removeEventListener('pointerup', trayEnd);
+    window.removeEventListener('pointercancel', trayEnd);
+    removeGhost();
+    clearTimeout(hudHideTimer);
+    if (abilityHud && abilityHud.parentNode) abilityHud.parentNode.removeChild(abilityHud);
+    abilityHud = null;
+    var ri = agentsRenderers.indexOf(renderMarkers);
+    if (ri > -1) agentsRenderers.splice(ri, 1);
+    var li = liveDrawRedraws.indexOf(refreshLiveOverlay);
+    if (li > -1) liveDrawRedraws.splice(li, 1);
+  };
+}
+
+/* ---------------- helpers ---------------- */
+
+function esc(s){
+  return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function genId(prefix){ return (prefix||'id') + '_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36); }
+// `image` is a legacy rendered-PNG snapshot (pre-sharing feature) — kept
+// readable for old data but never created anymore and never synced to
+// Firestore (a rendered image is far too big). `snapshot` is its
+// replacement: the raw drawing strokes + agent positions at the moment the
+// coach saved them, tiny vector data that syncs fine and re-renders crisp
+// at any size via renderSnapshotCanvas().
+function makeEntry(){ return {id: genId('entry'), title:'', notes:'', image:null, snapshot:null}; }
+function entryHasContent(e){ return !!((e.title && e.title.trim()) || (e.notes && e.notes.trim()) || e.image || e.snapshot); }
+
+function emptyMapData(mapId){
+  var categories = {};
+  // Every category starts empty — the coach adds exactly as many strat
+  // slots as they actually want via the "+ Add" card in each category.
+  CATEGORIES.forEach(function(c){ categories[c.key] = []; });
+  return {mapId:mapId, categories:categories, drawing:{strokes:[]}, agents:[], abilities:[], lines:[], updatedAt:null};
+}
+
+function normalizeMapData(mapId, raw){
+  var base = emptyMapData(mapId);
+  if (!raw) return base;
+  CATEGORIES.forEach(function(c){
+    var arr = raw.categories && raw.categories[c.key];
+    // A brand-new map (no saved array for this category yet) keeps the
+    // default seeded slots from emptyMapData. A saved array — even an
+    // empty one, meaning the coach deleted every slot on purpose — is
+    // used exactly as-is, at whatever length it happens to be, since
+    // slots can now be added or removed freely.
+    if (Array.isArray(arr)){
+      base.categories[c.key] = arr.map(function(e){
+        return {
+          id: (e && e.id) || genId('entry'),
+          title: (e && e.title) || '',
+          notes: (e && e.notes) || '',
+          image: (e && typeof e.image === 'string' && e.image) ? e.image : null,
+          snapshot: (e && e.snapshot && Array.isArray(e.snapshot.strokes) && Array.isArray(e.snapshot.agents)) ?
+            { strokes: e.snapshot.strokes, agents: e.snapshot.agents, abilities: Array.isArray(e.snapshot.abilities) ? e.snapshot.abilities : [], lines: Array.isArray(e.snapshot.lines) ? e.snapshot.lines : [] } : null
+        };
+      });
+    }
+  });
+  if (raw.drawing && Array.isArray(raw.drawing.strokes)) base.drawing = {strokes: raw.drawing.strokes};
+  if (Array.isArray(raw.agents)){
+    base.agents = raw.agents.map(function(a){
+      return {
+        id: (a && a.id) || genId('agent'),
+        agent: (a && a.agent) || AGENTS[0].id,
+        side: (a && a.side === 'defense') ? 'defense' : 'attack',
+        x: (a && typeof a.x === 'number') ? Math.min(1, Math.max(0, a.x)) : 0.5,
+        y: (a && typeof a.y === 'number') ? Math.min(1, Math.max(0, a.y)) : 0.5
+      };
+    });
+  }
+  if (Array.isArray(raw.abilities)){
+    base.abilities = raw.abilities.map(function(a){
+      return {
+        id: (a && a.id) || genId('ability'),
+        agent: (a && a.agent) || AGENTS[0].id,
+        key: (a && a.key) || 'Q',
+        x: (a && typeof a.x === 'number') ? Math.min(1, Math.max(0, a.x)) : 0.5,
+        y: (a && typeof a.y === 'number') ? Math.min(1, Math.max(0, a.y)) : 0.5
+      };
+    });
+  }
+  if (Array.isArray(raw.lines)){
+    base.lines = raw.lines.map(function(l){
+      return {
+        id: (l && l.id) || genId('line'),
+        cx: (l && typeof l.cx === 'number') ? Math.min(1, Math.max(0, l.cx)) : 0.5,
+        cy: (l && typeof l.cy === 'number') ? Math.min(1, Math.max(0, l.cy)) : 0.5,
+        ex: (l && typeof l.ex === 'number') ? Math.min(1, Math.max(0, l.ex)) : 0.6,
+        ey: (l && typeof l.ey === 'number') ? Math.min(1, Math.max(0, l.ey)) : 0.5
+      };
+    });
+  }
+  base.updatedAt = raw.updatedAt || null;
+  return base;
+}
+
+function countFilled(mapData){
+  if (!mapData) return 0;
+  var n = 0;
+  CATEGORIES.forEach(function(c){
+    mapData.categories[c.key].forEach(function(e){
+      if (entryHasContent(e)) n++;
+    });
+  });
+  return n;
+}
+
+function totalSlots(mapData){
+  if (!mapData) return 0;
+  var n = 0;
+  CATEGORIES.forEach(function(c){ n += mapData.categories[c.key].length; });
+  return n;
+}
+
+function relTime(ts){
+  if (!ts) return null;
+  var d = Date.now() - ts;
+  var m = Math.round(d/60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  var h = Math.round(m/60);
+  if (h < 24) return h + 'h ago';
+  var days = Math.round(h/24);
+  return days + 'd ago';
+}
+
+/* ---------------- storage backends ---------------- */
+
+function makeLocalBackend(){
+  var LS_KEY = 'antiStratVault_v1';
+  function load(){
+    try { var raw = JSON.parse(localStorage.getItem(LS_KEY)); return raw || {teams:{}, maps:{}}; }
+    catch(e){ return {teams:{}, maps:{}}; }
+  }
+  function persist(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+  var state = load();
+  var teamListeners = [];
+  var mapListeners = {};
+
+  function teamList(){
+    return Object.keys(state.teams).map(function(id){ return Object.assign({id:id}, state.teams[id]); })
+      .sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
+  }
+  function notifyTeams(){ teamListeners.forEach(function(cb){ cb(teamList()); }); }
+  function notifyMap(teamId, mapId){
+    var key = teamId+'|'+mapId;
+    var data = state.maps[key] || null;
+    (mapListeners[key]||[]).forEach(function(cb){ cb(data); });
+  }
+
+  return {
+    kind:'local',
+    subscribeTeams: function(cb){
+      teamListeners.push(cb);
+      cb(teamList());
+      return function(){ teamListeners = teamListeners.filter(function(x){ return x!==cb; }); };
+    },
+    addTeam: function(name){
+      var id = 'team_' + Math.random().toString(36).slice(2,10);
+      state.teams[id] = {name:name, createdAt: Date.now()};
+      persist(); notifyTeams();
+      return Promise.resolve(id);
+    },
+    renameTeam: function(id, name){
+      if (state.teams[id]){ state.teams[id].name = name; persist(); notifyTeams(); }
+      return Promise.resolve();
+    },
+    deleteTeam: function(id){
+      delete state.teams[id];
+      Object.keys(state.maps).forEach(function(k){ if (k.indexOf(id+'|')===0) delete state.maps[k]; });
+      persist(); notifyTeams();
+      return Promise.resolve();
+    },
+    setShareCode: function(id, code){
+      if (state.teams[id]){ state.teams[id].shareCode = code || null; persist(); notifyTeams(); }
+      return Promise.resolve();
+    },
+    getTeamMapsSnapshot: function(teamId){
+      var out = {};
+      MAPS.forEach(function(m){
+        var key = teamId + '|' + m.id;
+        if (state.maps[key]) out[m.id] = state.maps[key];
+      });
+      return out;
+    },
+    getRawMap: function(teamId, mapId){
+      return state.maps[teamId + '|' + mapId] || null;
+    },
+    addTeamWithData: function(name, shareCode, maps){
+      var id = 'team_' + Math.random().toString(36).slice(2,10);
+      state.teams[id] = {name: name, createdAt: Date.now(), shareCode: shareCode || null};
+      Object.keys(maps || {}).forEach(function(mapId){
+        state.maps[id + '|' + mapId] = maps[mapId];
+      });
+      persist(); notifyTeams();
+      return Promise.resolve(id);
+    },
+    subscribeMap: function(teamId, mapId, cb){
+      var key = teamId+'|'+mapId;
+      mapListeners[key] = mapListeners[key] || [];
+      mapListeners[key].push(cb);
+      cb(state.maps[key] || null);
+      return function(){ mapListeners[key] = (mapListeners[key]||[]).filter(function(x){ return x!==cb; }); };
+    },
+    saveMap: function(teamId, mapId, data){
+      var key = teamId+'|'+mapId;
+      state.maps[key] = data;
+      persist(); notifyMap(teamId, mapId);
+      return Promise.resolve();
+    },
+    exportSnapshot: function(){
+      return state;
+    },
+    importSnapshot: function(data){
+      var next = { teams:{}, maps:{} };
+      if (data && typeof data === 'object'){
+        if (data.teams && typeof data.teams === 'object') next.teams = data.teams;
+        if (data.maps && typeof data.maps === 'object') next.maps = data.maps;
+      }
+      var affectedKeys = Object.keys(mapListeners);
+      state = next;
+      persist();
+      notifyTeams();
+      affectedKeys.forEach(function(key){
+        var parts = key.split('|');
+        notifyMap(parts[0], parts[1]);
+      });
+      return teamList().length;
+    }
+  };
+}
+
+/* ---------------- cloud sharing ---------------- */
+// Sharing a team's strat book copies its data into one Firestore document
+// (keyed by a short share code) that any browser with the code can read and
+// write directly — there's no login, so a share code works like a house
+// key: anyone who has it can edit or replace strats in that book. This is
+// deliberately simple last-write-wins syncing (no per-field merge/CRDT), to
+// match "share a link, anyone with it can edit live" rather than building
+// real operational-transform collaboration.
+//
+// Attached strat photos ("Save as Image") are NOT included in what syncs —
+// a Firestore document is capped at 1MB and a handful of embedded PNGs
+// would blow past that fast. Text notes, live drawing strokes, and agent
+// placements all sync (they're compact vector/text data); photos stay
+// local to whichever browser attached them. cloneMapForCloud() strips them
+// on the way out, and mergeIncomingPreservingImages() puts back whatever
+// image a local copy already had on the way in, so a shared team's owner
+// doesn't lose their own attached photos when a remote update arrives.
+
+var cloudEnabled = false;
+var db = null;
+(function initCloud(){
+  try {
+    var cfg = window.__FIREBASE_CONFIG__;
+    if (cfg && cfg.apiKey && cfg.projectId && window.firebase){
+      firebase.initializeApp(cfg);
+      db = firebase.firestore();
+      cloudEnabled = true;
+    }
+  } catch(e){ cloudEnabled = false; db = null; }
+})();
+
+var SHARE_CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L — easy to read aloud/type
+function genShareCode(){
+  var out = '';
+  for (var i=0;i<7;i++) out += SHARE_CODE_CHARS[Math.floor(Math.random()*SHARE_CODE_CHARS.length)];
+  return out;
+}
+function shareUrlFor(code){
+  return location.origin + location.pathname + '?join=' + code;
+}
+
+// Firestore rejects arrays-of-arrays ("nested arrays are not supported"),
+// but a stroke's points are stored locally as [[x,y], [x,y], ...] — exactly
+// that shape. These convert points to/from a Firestore-safe {x,y} object
+// form at the cloud boundary; everything else in the app keeps using plain
+// [x,y] pairs, unaware any of this is happening.
+function pointsToCloud(points){
+  return (points || []).map(function(p){ return {x: p[0], y: p[1]}; });
+}
+function pointsFromCloud(points){
+  return (points || []).map(function(p){
+    return Array.isArray(p) ? p : [p.x, p.y];
+  });
+}
+function strokesToCloud(strokes){
+  return (strokes || []).map(function(s){
+    var s2 = Object.assign({}, s);
+    s2.points = pointsToCloud(s.points);
+    return s2;
+  });
+}
+function strokesFromCloud(strokes){
+  return (strokes || []).map(function(s){
+    var s2 = Object.assign({}, s);
+    s2.points = pointsFromCloud(s.points);
+    return s2;
+  });
+}
+// A strat's saved diagram (entry.snapshot) has the exact same nested-array
+// shape problem as the live drawing (entry.snapshot.strokes[].points), so
+// every entry across every category needs the same points conversion,
+// each direction, right alongside the live mapData.drawing.strokes.
+function cloneMapForCloud(mapPayload){
+  var clone = JSON.parse(JSON.stringify(mapPayload));
+  Object.keys(clone.categories || {}).forEach(function(catKey){
+    (clone.categories[catKey] || []).forEach(function(e){
+      e.image = null; // legacy raster photo never syncs (too big for Firestore)
+      if (e.snapshot && Array.isArray(e.snapshot.strokes)){
+        e.snapshot = Object.assign({}, e.snapshot, { strokes: strokesToCloud(e.snapshot.strokes) });
+      }
+    });
+  });
+  if (clone.drawing && Array.isArray(clone.drawing.strokes)){
+    clone.drawing.strokes = strokesToCloud(clone.drawing.strokes);
+  }
+  return clone;
+}
+function cloneMapFromCloud(mapPayload){
+  var clone = JSON.parse(JSON.stringify(mapPayload));
+  Object.keys(clone.categories || {}).forEach(function(catKey){
+    (clone.categories[catKey] || []).forEach(function(e){
+      if (e.snapshot && Array.isArray(e.snapshot.strokes)){
+        e.snapshot = Object.assign({}, e.snapshot, { strokes: strokesFromCloud(e.snapshot.strokes) });
+      }
+    });
+  });
+  if (clone.drawing && Array.isArray(clone.drawing.strokes)){
+    clone.drawing.strokes = strokesFromCloud(clone.drawing.strokes);
+  }
+  return clone;
+}
+function mergeIncomingPreservingImages(existingRaw, incoming){
+  var merged = JSON.parse(JSON.stringify(incoming));
+  if (!existingRaw) return merged;
+  Object.keys(merged.categories || {}).forEach(function(catKey){
+    var existingEntries = (existingRaw.categories && existingRaw.categories[catKey]) || [];
+    (merged.categories[catKey] || []).forEach(function(e){
+      if (!e.image){
+        var match = existingEntries.find(function(x){ return x.id === e.id; });
+        if (match && match.image) e.image = match.image;
+      }
+    });
+  });
+  return merged;
+}
+
+var cloudSubs = {};          // teamId -> unsubscribe fn
+var cloudLastApplied = {};   // teamId+'|'+mapId -> updatedAt already applied, to ignore our own echo
+
+function startCloudSync(teamId, code){
+  stopCloudSync(teamId);
+  if (!cloudEnabled || !code) return;
+  cloudSubs[teamId] = db.collection('sharedTeams').doc(code).onSnapshot(function(snap){
+    if (!snap.exists) return;
+    var data = snap.data() || {};
+    var maps = data.maps || {};
+    Object.keys(maps).forEach(function(mapId){
+      var incoming = maps[mapId];
+      if (!incoming) return;
+      var key = teamId + '|' + mapId;
+      var incomingTs = incoming.updatedAt || 0;
+      if (cloudLastApplied[key] && incomingTs <= cloudLastApplied[key]) return;
+      cloudLastApplied[key] = incomingTs;
+      var existingRaw = backend.getRawMap(teamId, mapId);
+      backend.saveMap(teamId, mapId, mergeIncomingPreservingImages(existingRaw, cloneMapFromCloud(incoming)));
+    });
+    if (data.name){
+      var t = teams.find(function(x){ return x.id===teamId; });
+      if (t && t.name !== data.name) backend.renameTeam(teamId, data.name);
+    }
+    // Live mid-gesture preview (see pushLiveStroke/pushLiveAgentDrag below)
+    // only matters for whichever map is actually open right now, and only
+    // for the team currently being viewed — this same listener also runs
+    // in the background for every OTHER shared team in the sidebar, whose
+    // live data we simply ignore.
+    if (teamId === selectedTeamId && selectedMapId){
+      applyIncomingLive((data.live && data.live[selectedMapId]) || {});
+    }
+  }, function(err){ console.warn('cloud sync error', err); });
+}
+function stopCloudSync(teamId){
+  if (cloudSubs[teamId]){ cloudSubs[teamId](); delete cloudSubs[teamId]; }
+}
+
+/** Pushes one map's freshly-saved data up to the shared doc, if this team is
+ *  shared. Uses set(...,{merge:true}) with a real nested object (NOT a
+ *  dotted-string key — that only means "nested path" for update(), not for
+ *  set(..., {merge:true}), which stores a dotted string key as one literal
+ *  field name) so pushing one map never clobbers another map's data another
+ *  player just saved. */
+function pushMapToCloud(teamId, mapId, payload){
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!cloudEnabled || !team || !team.shareCode) return;
+  var key = teamId + '|' + mapId;
+  cloudLastApplied[key] = payload.updatedAt; // suppress the echo of our own write
+  var patch = { maps: {}, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  patch.maps[mapId] = cloneMapForCloud(payload);
+  db.collection('sharedTeams').doc(team.shareCode).set(patch, {merge:true})
+    .catch(function(err){ console.warn('cloud push failed', err); });
+}
+
+/** The ephemeral "live" layer: in-progress gestures (a stroke still being
+ *  drawn, an agent marker still being dragged), broadcast at a throttled
+ *  rate (LIVE_THROTTLE_MS) straight from pointermove and cleared the moment
+ *  the gesture ends, when the *authoritative* commit (flushSave ->
+ *  pushMapToCloud) takes over as usual. Deliberately a `live.<mapId>` field
+ *  on the SAME shared team doc startCloudSync already reads/writes — a
+ *  separate subcollection would need its own Firestore security rule (this
+ *  project's rule only covers the sharedTeams/{code} document itself, not
+ *  arbitrary subcollections under it — confirmed the hard way against the
+ *  real project: a subcollection write came back "Missing or insufficient
+ *  permissions"). Keyed by CLIENT_ID per-field so concurrent gestures from
+ *  different players don't stomp each other, and so every receiver can
+ *  filter out the echo of its own broadcasts. */
+function applyIncomingLive(liveForMap){
+  var strokesByClient = liveForMap.strokes || {};
+  var agentsByClient = liveForMap.agentDrags || {};
+  var abilitiesByClient = liveForMap.abilityDrags || {};
+  var strokesOut = [];
+  Object.keys(strokesByClient).forEach(function(cid){
+    if (cid === CLIENT_ID) return; // ignore our own echo
+    var s = strokesByClient[cid];
+    if (!s) return;
+    strokesOut.push({ clientId: cid, color: s.color, width: s.width, mode: s.mode, points: pointsFromCloud(s.points) });
+  });
+  var ghostsOut = [];
+  Object.keys(agentsByClient).forEach(function(cid){
+    if (cid === CLIENT_ID) return;
+    var a = agentsByClient[cid];
+    if (!a) return;
+    ghostsOut.push({ clientId: cid, agentId: a.agentId, x: a.x, y: a.y });
+  });
+  var abilityGhostsOut = [];
+  Object.keys(abilitiesByClient).forEach(function(cid){
+    if (cid === CLIENT_ID) return;
+    var ab = abilitiesByClient[cid];
+    if (!ab) return;
+    abilityGhostsOut.push({ clientId: cid, abilityId: ab.abilityId, x: ab.x, y: ab.y });
+  });
+  liveIncomingStrokes = strokesOut;
+  liveIncomingAgentGhosts = ghostsOut;
+  liveIncomingAbilityGhosts = abilityGhostsOut;
+  refreshAllLiveDrawing();
+}
+/** Drops any live overlay left over from a map/team we've navigated away
+ *  from, so a stale ghost or in-progress stroke can't linger on screen. */
+function clearLiveOverlay(){
+  if (!liveIncomingStrokes.length && !liveIncomingAgentGhosts.length && !liveIncomingAbilityGhosts.length) return;
+  liveIncomingStrokes = [];
+  liveIncomingAgentGhosts = [];
+  liveIncomingAbilityGhosts = [];
+  refreshAllLiveDrawing();
+}
+function liveTeamRef(){
+  var team = teams.find(function(t){ return t.id===selectedTeamId; });
+  if (!cloudEnabled || !team || !team.shareCode || !selectedMapId) return null;
+  return { ref: db.collection('sharedTeams').doc(team.shareCode), mapId: selectedMapId };
+}
+function pushLiveStroke(strokeOrNull){
+  var t = liveTeamRef();
+  if (!t) return;
+  var patch = { live: {} };
+  patch.live[t.mapId] = { strokes: {} };
+  patch.live[t.mapId].strokes[CLIENT_ID] = strokeOrNull ? {
+    color: strokeOrNull.color, width: strokeOrNull.width, mode: strokeOrNull.mode,
+    points: pointsToCloud(strokeOrNull.points)
+  } : null;
+  t.ref.set(patch, {merge:true}).catch(function(){});
+}
+function pushLiveAgentDrag(agentId, posOrNull){
+  var t = liveTeamRef();
+  if (!t) return;
+  var patch = { live: {} };
+  patch.live[t.mapId] = { agentDrags: {} };
+  patch.live[t.mapId].agentDrags[CLIENT_ID] = posOrNull ? { agentId: agentId, x: posOrNull.x, y: posOrNull.y } : null;
+  t.ref.set(patch, {merge:true}).catch(function(){});
+}
+function pushLiveAbilityDrag(abilityId, posOrNull){
+  var t = liveTeamRef();
+  if (!t) return;
+  var patch = { live: {} };
+  patch.live[t.mapId] = { abilityDrags: {} };
+  patch.live[t.mapId].abilityDrags[CLIENT_ID] = posOrNull ? { abilityId: abilityId, x: posOrNull.x, y: posOrNull.y } : null;
+  t.ref.set(patch, {merge:true}).catch(function(){});
+}
+
+function shareTeam(teamId, onDone){
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!team || !cloudEnabled) { onDone && onDone(null, 'Sharing isn’t set up yet.'); return; }
+  var code = genShareCode();
+  var rawMaps = backend.getTeamMapsSnapshot(teamId);
+  var cloudMaps = {};
+  Object.keys(rawMaps).forEach(function(mapId){ cloudMaps[mapId] = cloneMapForCloud(rawMaps[mapId]); });
+  db.collection('sharedTeams').doc(code).set({
+    name: team.name,
+    maps: cloudMaps,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }).then(function(){
+    return backend.setShareCode(teamId, code);
+  }).then(function(){
+    startCloudSync(teamId, code);
+    onDone && onDone(code, null);
+  }).catch(function(err){
+    console.warn('share failed', err);
+    onDone && onDone(null, 'Couldn’t create the share link. Check your connection and try again.');
+  });
+}
+
+function stopSharingTeam(teamId, onDone){
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!team || !team.shareCode){ onDone && onDone(); return; }
+  var code = team.shareCode;
+  stopCloudSync(teamId);
+  if (selectedTeamId === teamId) clearLiveOverlay();
+  backend.setShareCode(teamId, null).then(function(){
+    if (cloudEnabled) db.collection('sharedTeams').doc(code).delete().catch(function(){});
+    onDone && onDone();
+  });
+}
+
+function tryJoinFromUrl(){
+  var params = new URLSearchParams(location.search);
+  var code = (params.get('join') || '').trim().toUpperCase();
+  if (!code) return;
+  history.replaceState(null, '', location.pathname);
+  if (!cloudEnabled){
+    showModal({ title:'Sharing isn’t set up', body:'This copy of the app doesn’t have sharing configured yet. Ask whoever sent you this link to finish setting it up.', confirmLabel:'OK', onConfirm:function(){} });
+    return;
+  }
+  var existing = teams.find(function(t){ return t.shareCode === code; });
+  if (existing){ selectTeam(existing.id); return; }
+  db.collection('sharedTeams').doc(code).get().then(function(snap){
+    if (!snap.exists){
+      showModal({ title:'Link not valid', body:'This share link doesn’t match a shared strat book — it may have been revoked. Ask for a fresh link.', confirmLabel:'OK', onConfirm:function(){} });
+      return;
+    }
+    var data = snap.data() || {};
+    var incomingMaps = data.maps || {};
+    var normalizedMaps = {};
+    Object.keys(incomingMaps).forEach(function(mapId){ normalizedMaps[mapId] = cloneMapFromCloud(incomingMaps[mapId]); });
+    backend.addTeamWithData(data.name || 'Shared Team', code, normalizedMaps).then(function(id){
+      startCloudSync(id, code);
+      selectTeam(id);
+    });
+  }).catch(function(){
+    showModal({ title:'Couldn’t open that link', body:'Something went wrong reaching the shared strat book. Check your connection and try again.', confirmLabel:'OK', onConfirm:function(){} });
+  });
+}
+
+/* ---------------- app state ---------------- */
+
+var backend = null;
+var teams = [];
+var selectedTeamId = null;
+var selectedMapId = null;
+var selectedSide = 'attack';
+// Which color newly-dropped agent markers get. Deliberately separate from
+// selectedSide (the strat-book Attack/Defense tab) so switching which
+// strats you're reading doesn't also change what color the next marker
+// you place will be.
+var selectedAgentSide = 'attack';
+var mapData = null;
+var isEditing = false;
+var dirty = false;
+var saveTimer = null;
+
+var unsubTeams = null;
+var gridSubs = [];      // unsubs for the 7 map docs shown as a grid
+var gridData = {};      // mapId -> data|null
+var mapDetailSub = null;
+var panelDrawResize = null;
+var lightboxDrawResize = null;
+
+var topbar = document.getElementById('topbar');
+var content = document.getElementById('content');
+var teamListEl = document.getElementById('teamList');
+
+/* ---------------- rendering: sidebar ---------------- */
+
+function renderTeamList(){
+  if (!teams.length){
+    teamListEl.innerHTML = '<div class="empty-teams">No enemy teams yet. Add one above to start building your report.</div>';
+    return;
+  }
+  teamListEl.innerHTML = teams.map(function(t){
+    return '<div class="team-row' + (t.id===selectedTeamId ? ' active' : '') + '" data-team="' + t.id + '">' +
+      '<span class="dot"></span>' +
+      '<span class="name">' + esc(t.name) + '</span>' +
+      (t.shareCode ? '<span class="live-badge" title="Shared — live-syncing with players">LIVE</span>' : '') +
+      '<span class="row-actions">' +
+        '<button class="icon-btn" data-action="share" data-team="' + t.id + '" title="Share with players" aria-label="Share team with players">' +
+          '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="4" cy="8" r="1.9" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="3.5" r="1.9" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="12.5" r="1.9" stroke="currentColor" stroke-width="1.3"/><path d="M5.6 7.1l4.8-2.7M5.6 8.9l4.8 2.7" stroke="currentColor" stroke-width="1.3"/></svg>' +
+        '</button>' +
+        '<button class="icon-btn" data-action="rename" data-team="' + t.id + '" title="Rename" aria-label="Rename team">' +
+          '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M11.3 1.7l3 3-8.2 8.2-3.6.6.6-3.6 8.2-8.2z" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>' +
+        '</button>' +
+        '<button class="icon-btn danger" data-action="delete" data-team="' + t.id + '" title="Delete" aria-label="Delete team">' +
+          '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6L11.5 4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/></svg>' +
+        '</button>' +
+      '</span>' +
+    '</div>';
+  }).join('');
+}
+
+function beginRenameTeam(teamId){
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!team) return;
+  var row = teamListEl.querySelector('.team-row[data-team="'+teamId+'"]');
+  if (!row) return;
+  row.innerHTML = '<span class="dot"></span><input class="team-rename-input" value="' + esc(team.name) + '" maxlength="60">';
+  var input = row.querySelector('input');
+  input.focus();
+  input.select();
+  function commit(){
+    var val = input.value.trim();
+    if (val && val !== team.name) backend.renameTeam(teamId, val);
+    else renderTeamList();
+  }
+  input.addEventListener('keydown', function(e){
+    if (e.key === 'Enter') { commit(); }
+    else if (e.key === 'Escape') { renderTeamList(); }
+  });
+  input.addEventListener('blur', commit);
+}
+
+function confirmDeleteTeam(teamId){
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!team) return;
+  showModal({
+    title: 'Delete ' + team.name + '?',
+    body: 'This permanently removes every map note filed under this team. This can’t be undone.',
+    confirmLabel: 'Delete team',
+    danger: true,
+    onConfirm: function(){
+      stopCloudSync(teamId);
+      backend.deleteTeam(teamId);
+      if (selectedTeamId === teamId) selectTeam(null);
+    }
+  });
+}
+
+/* ---------------- modal ---------------- */
+
+function showModal(opts){
+  var root = document.getElementById('modalRoot');
+  root.innerHTML =
+    '<div class="modal-backdrop" id="modalBackdrop">' +
+      '<div class="modal">' +
+        '<h3>' + esc(opts.title) + '</h3>' +
+        '<p>' + esc(opts.body) + '</p>' +
+        '<div class="modal-actions">' +
+          '<button class="btn" id="modalCancel">Cancel</button>' +
+          '<button class="btn' + (opts.danger ? ' danger' : '') + '" id="modalConfirm">' + esc(opts.confirmLabel) + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  function close(){ root.innerHTML = ''; }
+  document.getElementById('modalCancel').addEventListener('click', close);
+  document.getElementById('modalBackdrop').addEventListener('click', function(e){ if (e.target.id==='modalBackdrop') close(); });
+  document.getElementById('modalConfirm').addEventListener('click', function(){ close(); opts.onConfirm(); });
+}
+
+function showLightbox(src, label){
+  var root = document.getElementById('modalRoot');
+  root.innerHTML =
+    '<div class="lightbox-backdrop" id="lightboxBackdrop">' +
+      '<button class="lightbox-close" id="lightboxClose" aria-label="Close">' +
+        '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+      '</button>' +
+      '<div class="lightbox-stage">' +
+        '<div class="mp-frame lightbox-frame" id="lightboxFrame"><img src="' + src + '" alt="' + esc(label) + ' minimap, enlarged"></div>' +
+        buildAgentTrayHTML() +
+        buildDrawToolbarHTML() +
+        '<span class="lightbox-cap">' + esc(label).toUpperCase() + '</span>' +
+      '</div>' +
+    '</div>';
+  function close(){
+    if (lightboxDrawResize){ lightboxDrawResize(); lightboxDrawResize = null; }
+    root.innerHTML = '';
+    document.removeEventListener('keydown', onKey);
+  }
+  function onKey(e){ if (e.key === 'Escape') close(); }
+  document.getElementById('lightboxClose').addEventListener('click', close);
+  document.getElementById('lightboxBackdrop').addEventListener('click', function(e){ if (e.target.id==='lightboxBackdrop') close(); });
+  document.addEventListener('keydown', onKey);
+  lightboxDrawResize = setupDrawing(root);
+}
+
+/* ---------------- share team modal ---------------- */
+
+function showShareModal(teamId){
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!team) return;
+  var root = document.getElementById('modalRoot');
+
+  function close(){ root.innerHTML = ''; }
+
+  function renderNotShared(){
+    root.innerHTML =
+      '<div class="modal-backdrop" id="shareBackdrop">' +
+        '<div class="modal wide">' +
+          '<h3>Share “' + esc(team.name) + '” with your players</h3>' +
+          (cloudEnabled ?
+            ('<p>This creates a live link. Anyone who opens it can view <strong>and edit</strong> this entire strat book — every map, every strat, every agent placement — and changes show up for everyone instantly. Only share it with people you trust to edit it.</p>' +
+             '<p class="share-note">Text notes, drawings, diagrams, and agent placements all sync live. Older photos attached via the previous “Save as Image” feature stay local to your own browser.</p>' +
+             '<div class="share-status" id="shareStatus"></div>' +
+             '<div class="modal-actions"><button class="btn" id="shareCancel">Cancel</button><button class="btn danger" id="shareGenerate">Create Share Link</button></div>')
+          :
+            ('<p>Sharing isn’t set up on this copy of the app yet — it needs a small cloud database connected first. Once that\'s done, this button will work.</p>' +
+             '<div class="modal-actions"><button class="btn" id="shareCancel">Close</button></div>')
+          ) +
+        '</div>' +
+      '</div>';
+    document.getElementById('shareCancel').addEventListener('click', close);
+    document.getElementById('shareBackdrop').addEventListener('click', function(e){ if (e.target.id==='shareBackdrop') close(); });
+    var genBtn = document.getElementById('shareGenerate');
+    if (genBtn){
+      genBtn.addEventListener('click', function(){
+        genBtn.disabled = true;
+        var statusEl = document.getElementById('shareStatus');
+        statusEl.textContent = 'Creating link…';
+        statusEl.className = 'share-status';
+        shareTeam(teamId, function(code, err){
+          if (err){
+            statusEl.textContent = err;
+            statusEl.className = 'share-status error';
+            genBtn.disabled = false;
+            return;
+          }
+          team.shareCode = code;
+          renderTeamList();
+          renderShared();
+        });
+      });
+    }
+  }
+
+  function renderShared(){
+    var code = team.shareCode;
+    var url = shareUrlFor(code);
+    root.innerHTML =
+      '<div class="modal-backdrop" id="shareBackdrop">' +
+        '<div class="modal wide">' +
+          '<h3>“' + esc(team.name) + '” is live</h3>' +
+          '<p>Send players this code or link. Anyone who has it can view and edit this strat book, live.</p>' +
+          '<div class="share-code-box"><code>' + esc(code) + '</code><button class="btn" id="shareCopyCode">Copy Code</button></div>' +
+          '<div class="share-link-row"><input type="text" id="shareLinkInput" readonly value="' + esc(url) + '"><button class="btn" id="shareCopyLink">Copy Link</button></div>' +
+          '<p class="share-note">Text notes, drawings, diagrams, and agent placements all sync live. Older photos attached via the previous “Save as Image” feature stay local to your own browser.</p>' +
+          '<div class="share-status" id="shareStatus"></div>' +
+          '<div class="modal-actions"><button class="btn" id="shareStop">Stop Sharing</button><button class="btn" id="shareCancel">Done</button></div>' +
+        '</div>' +
+      '</div>';
+    document.getElementById('shareCancel').addEventListener('click', close);
+    document.getElementById('shareBackdrop').addEventListener('click', function(e){ if (e.target.id==='shareBackdrop') close(); });
+    function copy(text, label){
+      var statusEl = document.getElementById('shareStatus');
+      var done = function(){ statusEl.textContent = label + ' copied.'; statusEl.className = 'share-status ok'; };
+      var fail = function(){ statusEl.textContent = 'Couldn’t copy — select and copy it manually.'; statusEl.className = 'share-status error'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail);
+      else { try { var inp = document.getElementById('shareLinkInput'); inp.select(); document.execCommand('copy'); done(); } catch(e){ fail(); } }
+    }
+    document.getElementById('shareCopyCode').addEventListener('click', function(){ copy(code, 'Code'); });
+    document.getElementById('shareCopyLink').addEventListener('click', function(){ copy(url, 'Link'); });
+    document.getElementById('shareStop').addEventListener('click', function(){
+      showModal({
+        title:'Stop sharing this strat book?',
+        body:'The link and code stop working immediately for everyone, including any players currently viewing it. Your own copy stays exactly as it is.',
+        confirmLabel:'Stop Sharing',
+        danger:true,
+        onConfirm:function(){
+          stopSharingTeam(teamId, function(){
+            team.shareCode = null;
+            renderTeamList();
+            close();
+          });
+        }
+      });
+    });
+  }
+
+  if (team.shareCode) renderShared(); else renderNotShared();
+}
+
+/* ---------------- snapshot → attach to a strat ---------------- */
+
+function showAttachSnapshotModal(snap){
+  if (!mapData) return;
+  var m = MAPS.find(function(x){ return x.id === mapData.mapId; });
+  if (!m) return;
+  var root = document.getElementById('modalRoot');
+
+  var catOptions = CATEGORIES.map(function(c){
+    return '<option value="' + c.key + '">' + esc(c.side.toUpperCase() + ' · ' + c.label) + '</option>';
+  }).join('');
+  var defaultCat = (CATEGORIES.find(function(c){ return c.side === selectedSide; }) || CATEGORIES[0]).key;
+
+  root.innerHTML =
+    '<div class="modal-backdrop" id="snapModalBackdrop">' +
+      '<div class="modal snap-modal">' +
+        '<h3>Save Diagram to Strat</h3>' +
+        '<p>Pick which strat this diagram belongs to. You can attach it to an existing strat or start a new one — it syncs live to shared players, same as everything else.</p>' +
+        '<div class="snap-modal-body">' +
+          '<div class="snap-preview-wrap"><canvas id="snapPreviewCanvas" aria-label="Captured map diagram"></canvas></div>' +
+          '<div class="snap-modal-form">' +
+            '<div>' +
+              '<span class="snap-field-label">CATEGORY</span>' +
+              '<select id="snapCatSelect">' + catOptions + '</select>' +
+            '</div>' +
+            '<div>' +
+              '<span class="snap-field-label">STRAT</span>' +
+              '<select id="snapEntrySelect"></select>' +
+            '</div>' +
+            '<div class="snap-overwrite-warn" id="snapOverwriteWarn" hidden>This strat already has a diagram — saving will replace it.</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button class="btn" id="snapCancel">Cancel</button>' +
+          '<button class="btn danger" id="snapSave">Save to Strat</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  renderSnapshotCanvas(document.getElementById('snapPreviewCanvas'), snap, m.minimap);
+
+  var catSelect = document.getElementById('snapCatSelect');
+  var entrySelect = document.getElementById('snapEntrySelect');
+  var warnEl = document.getElementById('snapOverwriteWarn');
+  catSelect.value = defaultCat;
+
+  function populateEntries(){
+    var catKey = catSelect.value;
+    var entries = (mapData.categories[catKey] || []);
+    var opts = entries.map(function(e, idx){
+      var label = (e.title && e.title.trim()) ? e.title.trim() : ('Slot ' + (idx+1) + ' (untitled)');
+      return '<option value="' + e.id + '">' + esc(label) + ((e.image || e.snapshot) ? ' 📷' : '') + '</option>';
+    }).join('');
+    opts += '<option value="__new__">+ New strat slot</option>';
+    entrySelect.innerHTML = opts;
+    updateWarn();
+  }
+  function updateWarn(){
+    var catKey = catSelect.value;
+    var val = entrySelect.value;
+    var entries = (mapData.categories[catKey] || []);
+    var entry = entries.find(function(e){ return e.id === val; });
+    warnEl.hidden = !(entry && (entry.image || entry.snapshot));
+  }
+
+  populateEntries();
+  catSelect.addEventListener('change', populateEntries);
+  entrySelect.addEventListener('change', updateWarn);
+
+  function close(){ root.innerHTML = ''; document.removeEventListener('keydown', onKey); }
+  function onKey(e){ if (e.key === 'Escape') close(); }
+  document.getElementById('snapCancel').addEventListener('click', close);
+  document.getElementById('snapModalBackdrop').addEventListener('click', function(e){ if (e.target.id === 'snapModalBackdrop') close(); });
+  document.addEventListener('keydown', onKey);
+
+  document.getElementById('snapSave').addEventListener('click', function(){
+    var catKey = catSelect.value;
+    var val = entrySelect.value;
+    var arr = mapData.categories[catKey];
+    if (!arr) { close(); return; }
+    var entry;
+    if (val === '__new__'){
+      entry = makeEntry();
+      arr.push(entry);
+    } else {
+      entry = arr.find(function(e){ return e.id === val; });
+    }
+    if (entry){
+      entry.snapshot = snap;
+      entry.image = null; // a fresh save always replaces any old legacy raster photo
+      scheduleSave();
+      flushSave();
+    }
+    close();
+    renderMapDetail();
+  });
+}
+
+/* ---------------- strat image + notes viewer ---------------- */
+
+function showStratImageModal(catKey, entryId){
+  if (!mapData || !mapData.categories[catKey]) return;
+  var cat = CATEGORIES.find(function(c){ return c.key === catKey; });
+  var entry = mapData.categories[catKey].find(function(e){ return e.id === entryId; });
+  if (!cat || !entry || !(entry.image || entry.snapshot)) return;
+  var m = MAPS.find(function(x){ return x.id === mapData.mapId; });
+
+  var root = document.getElementById('modalRoot');
+  root.innerHTML =
+    '<div class="lightbox-backdrop" id="stratImgBackdrop">' +
+      '<button class="lightbox-close" id="stratImgClose" aria-label="Close">' +
+        '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 2l12 12M14 2L2 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+      '</button>' +
+      '<div class="strat-image-stage">' +
+        '<div class="strat-image-frame">' +
+          (entry.snapshot ? '<canvas id="stratImgCanvas" aria-label="' + esc(entry.title || cat.label) + ' diagram"></canvas>' :
+            '<img src="' + entry.image + '" alt="' + esc(entry.title || cat.label) + ' snapshot">') +
+        '</div>' +
+        '<div class="strat-image-panel">' +
+          '<span class="strat-image-catlabel"><span class="cat-side-mark ' + cat.side + '"></span> ' + esc(cat.label.toUpperCase()) + '</span>' +
+          '<input type="text" class="entry-title strat-image-title" id="stratImgTitle" placeholder="Name this strat…" value="' + esc(entry.title) + '">' +
+          '<textarea class="entry-notes strat-image-notes" id="stratImgNotes" placeholder="' + esc(cat.placeholder) + '">' + esc(entry.notes) + '</textarea>' +
+          '<button class="btn" id="stratImgRemove">Remove Diagram</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  if (entry.snapshot && m){
+    renderSnapshotCanvas(document.getElementById('stratImgCanvas'), entry.snapshot, m.minimap);
+  }
+
+  function close(){
+    root.innerHTML = '';
+    document.removeEventListener('keydown', onKey);
+    renderMapDetail();
+  }
+  function onKey(e){ if (e.key === 'Escape') close(); }
+  document.getElementById('stratImgClose').addEventListener('click', close);
+  document.getElementById('stratImgBackdrop').addEventListener('click', function(e){ if (e.target.id === 'stratImgBackdrop') close(); });
+  document.addEventListener('keydown', onKey);
+
+  var titleEl = document.getElementById('stratImgTitle');
+  var notesEl = document.getElementById('stratImgNotes');
+  titleEl.addEventListener('input', function(){ entry.title = titleEl.value; scheduleSave(); });
+  notesEl.addEventListener('input', function(){ entry.notes = notesEl.value; scheduleSave(); });
+  titleEl.addEventListener('focus', function(){ isEditing = true; });
+  notesEl.addEventListener('focus', function(){ isEditing = true; });
+  titleEl.addEventListener('blur', function(){ isEditing = false; });
+  notesEl.addEventListener('blur', function(){ isEditing = false; });
+
+  document.getElementById('stratImgRemove').addEventListener('click', function(){
+    entry.image = null;
+    entry.snapshot = null;
+    scheduleSave();
+    close();
+  });
+}
+
+/* ---------------- topbar / breadcrumb ---------------- */
+
+function renderTopbar(){
+  var team = teams.find(function(t){ return t.id===selectedTeamId; });
+  var parts = [];
+  parts.push('<button class="sidebar-toggle-btn" id="sidebarToggle" aria-label="Open menu" title="Open menu">' +
+    '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 4h13M1.5 8h13M1.5 12h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+  '</button>');
+  parts.push('<button class="crumb' + (!selectedTeamId ? ' current' : '') + '" data-nav="home">Vault</button>');
+  if (team){
+    parts.push('<span class="crumb-sep">/</span>');
+    parts.push('<button class="crumb' + (!selectedMapId ? ' current' : '') + '" data-nav="team">' + esc(team.name) + '</button>');
+  }
+  if (team && selectedMapId){
+    var m = MAPS.find(function(x){ return x.id===selectedMapId; });
+    parts.push('<span class="crumb-sep">/</span>');
+    parts.push('<button class="crumb current" data-nav="map">' + esc(m.name) + '</button>');
+  }
+  topbar.innerHTML = parts.join('');
+}
+
+/* ---------------- content: welcome / empty ---------------- */
+
+function renderWelcome(){
+  content.innerHTML =
+    '<div class="welcome">' +
+      '<h2>Scout the field before you step on it.</h2>' +
+      '<p>Pick an enemy team on the left, or add one, to start filing map-by-map attack and defense notes. Every map starts blank — add exactly as many strat slots as you need in each category, and remove any you don’t.</p>' +
+      '<button class="cta" id="welcomeAdd">+ Add your first enemy team</button>' +
+      '<div style="margin-top:34px;">' +
+        '<span class="example-tag">EXAMPLE LAYOUT</span>' +
+        '<div class="example-panel">' +
+          '<div class="ex-head"><h3>Ascent</h3><span class="ex-side">ATTACK</span></div>' +
+          '<div class="ex-grid">' +
+            '<div class="ex-card"><div class="ex-slot">DEFAULT 1</div><div class="ex-title">A Main Slow Default</div><div class="ex-notes">Sova drone first, controller smokes CT after 20s, sentinel lurks B.</div></div>' +
+            '<div class="ex-card"><div class="ex-slot">EXECUTE 1</div><div class="ex-title">B Site Fast Exec</div><div class="ex-notes">Full util dump on stairs + tower, duelist entries first through market.</div></div>' +
+            '<div class="ex-card"><div class="ex-slot">PISTOL ROUND 1</div><div class="ex-title">Pistol – Rush B</div><div class="ex-notes">4-man rush stairs, aggressive first contact, minimal utility saved.</div></div>' +
+            '<div class="ex-card"><div class="ex-slot">SETUP 3</div><div class="ex-title">Retake A (from Defense tab)</div><div class="ex-notes">Regroup CT, flash over box, trade-heavy retake pattern.</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  document.getElementById('welcomeAdd').addEventListener('click', openAddTeam);
+}
+
+/* ---------------- content: map grid ---------------- */
+
+function renderMapGrid(){
+  var team = teams.find(function(t){ return t.id===selectedTeamId; });
+  if (!team) return;
+  var totalFilled = MAPS.reduce(function(sum, m){ return sum + countFilled(gridData[m.id]); }, 0);
+  var grandTotal = MAPS.reduce(function(sum, m){ return sum + totalSlots(gridData[m.id]); }, 0);
+
+  var overallLabel = grandTotal ? (totalFilled + ' / ' + grandTotal + ' slots briefed') : 'No strats added yet';
+
+  content.innerHTML =
+    '<div class="grid-header">' +
+      '<h2>' + esc(team.name) + '</h2>' +
+      '<span class="overall">' + (grandTotal ? '<b>' + totalFilled + '</b> / ' + grandTotal + ' slots briefed' : overallLabel) + '</span>' +
+    '</div>' +
+    '<div class="map-grid">' +
+      MAPS.map(function(m){
+        var d = gridData[m.id];
+        var filled = countFilled(d);
+        var total = totalSlots(d);
+        var pct = total ? Math.round((filled/total)*100) : 0;
+        var metaLabel = total ? (filled + ' / ' + total + ' briefed') : 'No strats yet';
+        var updated = d && d.updatedAt ? relTime(d.updatedAt) : null;
+        return '<div class="map-tile" data-map="' + m.id + '" style="background-image:url(\'' + m.card + '\')">' +
+          '<div class="map-name">' + esc(m.name) + '</div>' +
+          '<div>' +
+            '<div class="map-meta"><span>' + metaLabel + '</span>' + (updated ? '<span>' + updated + '</span>' : '<span>—</span>') + '</div>' +
+            '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div>' +
+          '</div>' +
+        '</div>';
+      }).join('') +
+    '</div>';
+}
+
+function subscribeGrid(teamId){
+  unsubscribeGrid();
+  gridData = {};
+  MAPS.forEach(function(m){
+    var unsub = backend.subscribeMap(teamId, m.id, function(raw){
+      gridData[m.id] = normalizeMapData(m.id, raw);
+      if (selectedTeamId === teamId && !selectedMapId) renderMapGrid();
+    });
+    gridSubs.push(unsub);
+  });
+}
+function unsubscribeGrid(){
+  gridSubs.forEach(function(u){ u(); });
+  gridSubs = [];
+}
+
+/* ---------------- content: map detail ---------------- */
+
+// Strat cards sit in a flex-wrap row (.entry-grid) so that widening one
+// via its notes textarea's native resize handle actually pushes the cards
+// after it to wrap/shift instead of just overlapping them. The textarea's
+// own resize is invisible to normal JS events, so a ResizeObserver is used
+// to notice it and lock the CARD's flex-basis to match — that's what
+// makes the row's flex layout reflow the rest of the cards.
+var entryNotesResizeObserver = null;
+function wireEntryNotesResize(textarea){
+  if (typeof ResizeObserver === 'undefined') return;
+  if (!entryNotesResizeObserver){
+    entryNotesResizeObserver = new ResizeObserver(function(entries){
+      entries.forEach(function(entry){
+        var ta = entry.target;
+        if (!ta._entrySizeSeen){
+          // The observer always fires once immediately on observe(), with
+          // the textarea's normal (un-resized) size — skip that call so
+          // untouched cards keep their default flexible width instead of
+          // getting pinned to a fixed size on every render.
+          ta._entrySizeSeen = true;
+          return;
+        }
+        var card = ta.closest('.entry-card');
+        if (!card) return;
+        var cs = getComputedStyle(card);
+        var extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) +
+                    parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+        var needed = Math.ceil(ta.offsetWidth + extra);
+        card.style.flex = '0 0 ' + needed + 'px';
+      });
+    });
+  }
+  entryNotesResizeObserver.observe(textarea);
+}
+
+function updateSaveIndicatorEl(status){
+  var el = document.getElementById('saveIndicator');
+  if (!el) return;
+  el.className = 'save-indicator ' + status;
+  var label = status==='saving' ? 'Saving…' : status==='error' ? 'Couldn’t save' : 'Saved';
+  el.querySelector('.slabel').textContent = label;
+}
+
+function renderMapDetail(){
+  var team = teams.find(function(t){ return t.id===selectedTeamId; });
+  var m = MAPS.find(function(x){ return x.id===selectedMapId; });
+  if (!team || !m || !mapData) return;
+
+  var cats = catsForSide(selectedSide);
+
+  var html = '';
+  html += '<div class="map-hero" style="background-image:url(\'' + m.hero + '\')">' +
+    '<div class="map-hero-content"><h2>' + esc(m.name) + '</h2><span class="hero-sub">' + esc(team.name).toUpperCase() + '</span></div>' +
+  '</div>';
+
+  html += '<div class="map-body">';
+  if (m.minimap){
+    html += '<div class="minimap-panel">' +
+      '<div class="mp-head"><span class="mp-label">MAP LAYOUT</span>' +
+        '<div class="mp-head-actions">' +
+          '<button type="button" class="mp-snapshot" id="mpSnapshotBtn" title="Save the drawing and agents on the map as a diagram, tied to a strat" aria-label="Save map as diagram">' +
+            '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="2" y="4" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="8.5" r="2.3" stroke="currentColor" stroke-width="1.3"/><path d="M6 4l.8-1.5h2.4L10 4" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>' +
+            '<span>SAVE DIAGRAM</span>' +
+          '</button>' +
+          '<button class="mp-expand" id="mpExpandBtn" title="Expand for presenting" aria-label="Expand map">' +
+            '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6 2H2v4M10 2h4v4M14 10v4h-4M2 10v4h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mp-frame" id="mpFrame"><img src="' + m.minimap + '" alt="' + esc(m.name) + ' minimap"></div>' +
+      buildAgentTrayHTML() +
+      buildDrawToolbarHTML() +
+    '</div>';
+  } else {
+    html += '<div class="minimap-panel empty">' +
+      '<svg width="30" height="30" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M3 15l5-5 4 4 3-3 6 6" stroke="currentColor" stroke-width="1.4"/></svg>' +
+      '<span>Layout not added yet</span>' +
+      '<span class="mp-empty-sub">Send over ' + esc(m.name) + '\'s minimap and I\'ll drop it in here.</span>' +
+    '</div>';
+  }
+  html += '<div class="map-body-main">';
+
+  html += '<div class="side-tabs-row">';
+  html += '<div class="side-tabs">';
+  SIDES.forEach(function(s){
+    html += '<button class="side-tab' + (s.key===selectedSide?' active':'') + '" data-side="' + s.key + '">' + s.label.toUpperCase() + '</button>';
+  });
+  html += '</div>';
+  html += '<span class="save-indicator saved" id="saveIndicator"><span class="sdot"></span><span class="slabel">Saved</span></span>';
+  html += '</div>';
+
+  cats.forEach(function(cat){
+    var entries = mapData.categories[cat.key];
+    var filled = entries.filter(entryHasContent).length;
+    var countLabel = entries.length ? (filled + ' / ' + entries.length) : 'No strats yet';
+    html += '<div class="category-block">';
+    html += '<div class="category-head" data-catkey="' + cat.key + '">';
+    html += '<span class="cat-side-mark ' + cat.side + '"></span>';
+    html += '<h3>' + esc(cat.label) + '</h3>';
+    html += '<span class="cat-count" data-catcount="' + cat.key + '">' + countLabel + '</span>';
+    html += '</div>';
+    html += '<div class="entry-grid">';
+    entries.forEach(function(entry, idx){
+      html += '<div class="entry-card" data-entry-id="' + entry.id + '">' +
+        '<div class="entry-card-head">' +
+          '<span class="slot-tag">' + esc(slotLabel(cat, idx)).toUpperCase() + '</span>' +
+          '<button class="entry-delete" data-cat="' + cat.key + '" data-id="' + entry.id + '" title="Delete this strat" aria-label="Delete this strat">' +
+            '<svg width="12" height="12" viewBox="0 0 16 16"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6L11.5 4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/></svg>' +
+          '</button>' +
+        '</div>' +
+        ((entry.image || entry.snapshot) ?
+          '<div class="entry-image-thumb" data-cat="' + cat.key + '" data-id="' + entry.id + '" title="View full-size" role="button" tabindex="0">' +
+            (entry.snapshot ?
+              '<canvas class="entry-snapshot-canvas" data-cat="' + cat.key + '" data-id="' + entry.id + '" aria-label="' + esc(entry.title || cat.label) + ' diagram"></canvas>' :
+              '<img src="' + entry.image + '" alt="' + esc(entry.title || cat.label) + ' snapshot">') +
+            '<button type="button" class="entry-image-remove" data-cat="' + cat.key + '" data-id="' + entry.id + '" title="Remove diagram" aria-label="Remove diagram">' +
+              '<svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+            '</button>' +
+          '</div>'
+        : '') +
+        '<input type="text" class="entry-title" data-cat="' + cat.key + '" data-idx="' + idx + '" placeholder="Name this strat…" value="' + esc(entry.title) + '">' +
+        '<textarea class="entry-notes" data-cat="' + cat.key + '" data-idx="' + idx + '" placeholder="' + esc(cat.placeholder) + '">' + esc(entry.notes) + '</textarea>' +
+      '</div>';
+    });
+    var catEmpty = entries.length === 0;
+    html += '<button class="entry-add-card' + (catEmpty ? ' empty' : '') + '" data-addcat="' + cat.key + '">' +
+      '<svg width="14" height="14" viewBox="0 0 12 12"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+      '<span class="add-card-label">Add ' + esc(cat.slotWord) + '</span>' +
+      (catEmpty ? '<span class="add-card-hint">No slots yet — add as many as you need</span>' : '') +
+    '</button>';
+    html += '</div></div>';
+  });
+
+  html += '</div></div>';
+
+  content.innerHTML = html;
+
+  content.querySelectorAll('.entry-snapshot-canvas').forEach(function(canvasEl){
+    var catKey = canvasEl.getAttribute('data-cat'), id = canvasEl.getAttribute('data-id');
+    var arr = mapData.categories[catKey];
+    var entry = arr && arr.find(function(e){ return e.id === id; });
+    if (entry && entry.snapshot) renderSnapshotCanvas(canvasEl, entry.snapshot, m.minimap);
+  });
+
+  // Re-wire the resize-reflow watcher onto this render's (fresh) textarea
+  // nodes — disconnect first so the old, now-detached ones from the
+  // previous render aren't held onto.
+  if (entryNotesResizeObserver) entryNotesResizeObserver.disconnect();
+  content.querySelectorAll('.entry-card .entry-notes').forEach(wireEntryNotesResize);
+
+  if (panelDrawResize){ panelDrawResize(); panelDrawResize = null; }
+  if (m.minimap) panelDrawResize = setupDrawing(content);
+}
+
+function refreshCatCounts(){
+  CATEGORIES.forEach(function(cat){
+    var el = content.querySelector('[data-catcount="' + cat.key + '"]');
+    if (!el) return;
+    var entries = mapData.categories[cat.key];
+    var filled = entries.filter(entryHasContent).length;
+    el.textContent = entries.length ? (filled + ' / ' + entries.length) : 'No strats yet';
+  });
+}
+
+function addStrat(catKey){
+  if (!mapData || !mapData.categories[catKey]) return;
+  var entry = makeEntry();
+  mapData.categories[catKey].push(entry);
+  scheduleSave();
+  renderMapDetail();
+  var titleEl = content.querySelector('.entry-card[data-entry-id="' + entry.id + '"] .entry-title');
+  if (titleEl) titleEl.focus();
+}
+
+function deleteStrat(catKey, entryId){
+  if (!mapData || !mapData.categories[catKey]) return;
+  var arr = mapData.categories[catKey];
+  var entry = arr.find(function(e){ return e.id === entryId; });
+  if (!entry) return;
+  var hasContent = (entry.title && entry.title.trim()) || (entry.notes && entry.notes.trim());
+
+  function doDelete(){
+    var i = arr.findIndex(function(e){ return e.id === entryId; });
+    if (i === -1) return;
+    arr.splice(i, 1);
+    scheduleSave();
+    renderMapDetail();
+  }
+
+  if (hasContent){
+    var cat = CATEGORIES.find(function(c){ return c.key === catKey; });
+    var label = entry.title && entry.title.trim() ? entry.title.trim() : (cat ? cat.slotWord : 'this strat');
+    showModal({
+      title: 'Delete “' + label + '”?',
+      body: 'This removes the strat and its notes for good. This can’t be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+      onConfirm: doDelete
+    });
+  } else {
+    doDelete();
+  }
+}
+
+/* ---------------- save flow ---------------- */
+
+function scheduleSave(){
+  dirty = true;
+  updateSaveIndicatorEl('saving');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSave, 650);
+}
+
+function flushSave(){
+  clearTimeout(saveTimer);
+  if (!dirty || !selectedTeamId || !selectedMapId || !mapData) return Promise.resolve();
+  var payload = {
+    mapId: mapData.mapId,
+    categories: mapData.categories,
+    drawing: mapData.drawing || {strokes:[]},
+    agents: mapData.agents || [],
+    abilities: mapData.abilities || [],
+    lines: mapData.lines || [],
+    updatedAt: Date.now()
+  };
+  dirty = false;
+  var teamId = selectedTeamId, mapId = selectedMapId;
+  pushMapToCloud(teamId, mapId, payload);
+  return backend.saveMap(teamId, mapId, payload).then(function(){
+    if (selectedTeamId===teamId && selectedMapId===mapId) updateSaveIndicatorEl('saved');
+  }).catch(function(err){
+    console.warn('save failed', err);
+    if (selectedTeamId===teamId && selectedMapId===mapId) updateSaveIndicatorEl('error');
+  });
+}
+
+window.addEventListener('beforeunload', function(){ if (dirty) flushSave(); });
+
+/* ---------------- navigation ---------------- */
+
+function selectTeam(teamId){
+  closeSidebarMobile();
+  flushSave();
+  unsubscribeMapDetail();
+  unsubscribeGrid();
+  selectedTeamId = teamId;
+  selectedMapId = null;
+  mapData = null;
+  renderTeamList();
+  renderTopbar();
+  if (!teamId){
+    renderWelcome();
+    return;
+  }
+  gridData = {};
+  MAPS.forEach(function(m){ gridData[m.id] = emptyMapData(m.id); });
+  renderMapGrid();
+  subscribeGrid(teamId);
+}
+
+function selectMap(mapId){
+  flushSave();
+  unsubscribeGrid();
+  unsubscribeMapDetail();
+  selectedMapId = mapId;
+  selectedSide = 'attack';
+  selectedAgentSide = 'attack';
+  mapData = emptyMapData(mapId);
+  renderTopbar();
+  renderMapDetail();
+  mapDetailSub = backend.subscribeMap(selectedTeamId, mapId, function(raw){
+    var fresh = normalizeMapData(mapId, raw);
+    if (isEditing){
+      mapData.updatedAt = fresh.updatedAt;
+      return;
+    }
+    mapData = fresh;
+    renderMapDetail();
+  });
+}
+
+function backToTeamGrid(){
+  flushSave();
+  unsubscribeMapDetail();
+  selectedMapId = null;
+  mapData = null;
+  renderTopbar();
+  gridData = {};
+  MAPS.forEach(function(m){ gridData[m.id] = emptyMapData(m.id); });
+  renderMapGrid();
+  subscribeGrid(selectedTeamId);
+}
+
+function unsubscribeMapDetail(){
+  if (mapDetailSub){ mapDetailSub(); mapDetailSub = null; }
+  clearLiveOverlay();
+}
+
+function openAddTeam(){
+  var row = document.getElementById('addTeamRow');
+  row.style.display = 'flex';
+  var input = document.getElementById('addTeamInput');
+  input.value = '';
+  document.getElementById('addTeamSubmit').disabled = true;
+  input.focus();
+}
+
+function submitAddTeam(){
+  var input = document.getElementById('addTeamInput');
+  var val = input.value.trim();
+  if (val){
+    backend.addTeam(val).then(function(id){ selectTeam(id); });
+  }
+  document.getElementById('addTeamRow').style.display = 'none';
+}
+
+/* ---------------- event wiring ---------------- */
+
+document.getElementById('addTeamBtn').addEventListener('click', openAddTeam);
+
+var addTeamInput = document.getElementById('addTeamInput');
+var addTeamSubmitBtn = document.getElementById('addTeamSubmit');
+
+addTeamInput.addEventListener('input', function(){
+  addTeamSubmitBtn.disabled = !addTeamInput.value.trim();
+});
+addTeamInput.addEventListener('keydown', function(e){
+  if (e.key === 'Enter'){
+    submitAddTeam();
+  } else if (e.key === 'Escape'){
+    document.getElementById('addTeamRow').style.display = 'none';
+  }
+});
+addTeamInput.addEventListener('blur', function(){
+  setTimeout(function(){ document.getElementById('addTeamRow').style.display = 'none'; }, 120);
+});
+// mousedown fires before the input's blur, so this still reads the current value
+addTeamSubmitBtn.addEventListener('mousedown', function(e){ e.preventDefault(); });
+addTeamSubmitBtn.addEventListener('click', function(){
+  submitAddTeam();
+});
+
+teamListEl.addEventListener('click', function(e){
+  var actionBtn = e.target.closest('[data-action]');
+  if (actionBtn){
+    var teamId = actionBtn.getAttribute('data-team');
+    var action = actionBtn.getAttribute('data-action');
+    if (action==='rename') beginRenameTeam(teamId);
+    else if (action==='delete') confirmDeleteTeam(teamId);
+    else if (action==='share') showShareModal(teamId);
+    return;
+  }
+  var row = e.target.closest('.team-row');
+  if (row) selectTeam(row.getAttribute('data-team'));
+});
+
+topbar.addEventListener('click', function(e){
+  if (e.target.closest('#sidebarToggle')){ openSidebarMobile(); return; }
+  var btn = e.target.closest('[data-nav]');
+  if (!btn) return;
+  var nav = btn.getAttribute('data-nav');
+  if (nav==='home') selectTeam(null);
+  else if (nav==='team') backToTeamGrid();
+});
+
+/* ---------------- mobile sidebar drawer ---------------- */
+
+function openSidebarMobile(){ document.querySelector('.app').classList.add('sidebar-open'); }
+function closeSidebarMobile(){ document.querySelector('.app').classList.remove('sidebar-open'); }
+
+document.getElementById('sidebarBackdrop').addEventListener('click', closeSidebarMobile);
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') closeSidebarMobile();
+});
+
+content.addEventListener('click', function(e){
+  var tile = e.target.closest('.map-tile');
+  if (tile){ selectMap(tile.getAttribute('data-map')); return; }
+  var tab = e.target.closest('.side-tab');
+  if (tab){
+    flushSave();
+    selectedSide = tab.getAttribute('data-side');
+    renderMapDetail();
+    return;
+  }
+  if (e.target.closest('#mpExpandBtn')){
+    var m = MAPS.find(function(x){ return x.id===selectedMapId; });
+    if (m && m.minimap) showLightbox(m.minimap, m.name);
+    return;
+  }
+  var addCard = e.target.closest('.entry-add-card');
+  if (addCard){
+    addStrat(addCard.getAttribute('data-addcat'));
+    return;
+  }
+  var delBtn = e.target.closest('.entry-delete');
+  if (delBtn){
+    deleteStrat(delBtn.getAttribute('data-cat'), delBtn.getAttribute('data-id'));
+    return;
+  }
+  var removeImgBtn = e.target.closest('.entry-image-remove');
+  if (removeImgBtn){
+    e.stopPropagation();
+    var rCat = removeImgBtn.getAttribute('data-cat'), rId = removeImgBtn.getAttribute('data-id');
+    var rArr = mapData && mapData.categories[rCat];
+    var rEntry = rArr && rArr.find(function(x){ return x.id === rId; });
+    if (rEntry){ rEntry.image = null; scheduleSave(); renderMapDetail(); }
+    return;
+  }
+  var thumb = e.target.closest('.entry-image-thumb');
+  if (thumb){
+    showStratImageModal(thumb.getAttribute('data-cat'), thumb.getAttribute('data-id'));
+    return;
+  }
+});
+content.addEventListener('keydown', function(e){
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  var thumb = e.target.closest('.entry-image-thumb');
+  if (thumb){
+    e.preventDefault();
+    showStratImageModal(thumb.getAttribute('data-cat'), thumb.getAttribute('data-id'));
+  }
+});
+
+content.addEventListener('input', function(e){
+  var t = e.target;
+  if (t.matches('.entry-title, .entry-notes')){
+    var cat = t.dataset.cat, idx = +t.dataset.idx;
+    if (mapData && mapData.categories[cat] && mapData.categories[cat][idx]){
+      var field = t.classList.contains('entry-title') ? 'title' : 'notes';
+      mapData.categories[cat][idx][field] = t.value;
+      scheduleSave();
+      refreshCatCounts();
+    }
+  }
+});
+
+content.addEventListener('focusin', function(e){
+  if (e.target.matches('.entry-title, .entry-notes')) isEditing = true;
+});
+content.addEventListener('focusout', function(e){
+  if (!e.target.matches('.entry-title, .entry-notes')) return;
+  setTimeout(function(){
+    var active = document.activeElement;
+    if (!active || !active.matches || !active.matches('.entry-title, .entry-notes')){
+      isEditing = false;
+    }
+  }, 0);
+});
+
+/* ---------------- export / import ---------------- */
+
+function setupBackup(){
+  var exportBtn = document.getElementById('exportBtn');
+  var importBtn = document.getElementById('importBtn');
+  var importFile = document.getElementById('importFile');
+  var statusEl = document.getElementById('backupStatus');
+
+  function setStatus(text, kind){
+    statusEl.textContent = text;
+    statusEl.className = 'backup-status' + (kind ? ' ' + kind : '');
+  }
+
+  function todayStamp(){
+    var d = new Date();
+    function pad(n){ return (n<10?'0':'')+n; }
+    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  }
+
+  function offerManualCopy(json, filename){
+    var root = document.getElementById('modalRoot');
+    root.innerHTML =
+      '<div class="modal-backdrop" id="modalBackdrop">' +
+        '<div class="modal wide">' +
+          '<h3>Copy your data</h3>' +
+          '<p>Direct file saving isn’t available here. Copy everything below and save it into a text file named <strong>' + esc(filename) + '</strong> to bring to your other device.</p>' +
+          '<textarea id="exportTextarea" readonly></textarea>' +
+          '<div class="modal-actions">' +
+            '<button class="btn" id="modalCancel">Close</button>' +
+            '<button class="btn" id="modalCopyBtn">Copy to clipboard</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    var ta = document.getElementById('exportTextarea');
+    ta.value = json;
+    function close(){ root.innerHTML = ''; }
+    document.getElementById('modalCancel').addEventListener('click', close);
+    document.getElementById('modalBackdrop').addEventListener('click', function(e){ if (e.target.id==='modalBackdrop') close(); });
+    document.getElementById('modalCopyBtn').addEventListener('click', function(){
+      ta.focus(); ta.select();
+      var done = function(){ setStatus('Copied — paste it into a new text file.', 'ok'); };
+      var fail = function(){ try { document.execCommand('copy'); done(); } catch(e){ setStatus('Select the text and copy it manually.', 'error'); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(json).then(done, fail);
+      else fail();
+    });
+    setStatus('Copy the data from the dialog to move it manually.');
+  }
+
+  exportBtn.addEventListener('click', function(){
+    if (!backend || !backend.exportSnapshot){ setStatus('Export isn’t available right now.', 'error'); return; }
+    var snapshot = backend.exportSnapshot();
+    var json = JSON.stringify({ app: 'anti-strat-vault', version: 1, exportedAt: Date.now(), data: snapshot }, null, 2);
+    var filename = 'anti-strat-vault-' + todayStamp() + '.json';
+    var useDownloads = window.claude && typeof window.claude.use === 'function';
+    var dlPromise = useDownloads ? window.claude.use('downloads') : Promise.resolve(null);
+
+    setStatus('Preparing export…');
+    dlPromise.then(function(downloads){
+      if (!downloads){ offerManualCopy(json, filename); return; }
+      return downloads.save({ filename: filename, data: json }).then(function(){
+        setStatus('Exported — bring that file to your other device and use Import.', 'ok');
+      }).catch(function(err){
+        var code = err && err.code;
+        if (code === 'declined') setStatus('Export cancelled.');
+        else if (code === 'rate_limited') setStatus('Give it a moment, then try exporting again.', 'error');
+        else offerManualCopy(json, filename);
+      });
+    }).catch(function(){ offerManualCopy(json, filename); });
+  });
+
+  importBtn.addEventListener('click', function(){
+    importFile.value = '';
+    importFile.click();
+  });
+
+  importFile.addEventListener('change', function(){
+    var file = importFile.files && importFile.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var parsed;
+      try { parsed = JSON.parse(String(reader.result)); }
+      catch(e){ setStatus('That file isn’t valid — couldn’t read it as JSON.', 'error'); return; }
+      var payload = (parsed && parsed.data && typeof parsed.data === 'object') ? parsed.data : parsed;
+      if (!payload || typeof payload !== 'object' || (!payload.teams && !payload.maps)){
+        setStatus('That doesn’t look like an Anti-Strat Vault export.', 'error');
+        return;
+      }
+      var teamCount = payload.teams ? Object.keys(payload.teams).length : 0;
+      showModal({
+        title: 'Import ' + teamCount + ' team' + (teamCount===1?'':'s') + '?',
+        body: 'This replaces everything currently saved in this browser with the contents of the file. This can’t be undone.',
+        confirmLabel: 'Import and replace',
+        danger: true,
+        onConfirm: function(){
+          selectTeam(null);
+          var count = backend.importSnapshot(payload);
+          setStatus('Imported ' + count + ' team' + (count===1?'':'s') + '.', 'ok');
+        }
+      });
+    };
+    reader.onerror = function(){ setStatus('Couldn’t read that file.', 'error'); };
+    reader.readAsText(file);
+  });
+}
+
+/* ---------------- theme ---------------- */
+
+var THEME_KEY = 'antiStratVault_theme';
+
+function setupTheme(){
+  var btn = document.getElementById('themeToggle');
+  if (!btn) return;
+
+  function currentTheme(){
+    return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  }
+  function updateLabel(){
+    var isLight = currentTheme() === 'light';
+    var label = isLight ? 'Switch to dark theme' : 'Switch to light theme';
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  }
+
+  updateLabel();
+
+  btn.addEventListener('click', function(){
+    var next = currentTheme() === 'light' ? 'dark' : 'light';
+    if (next === 'light'){
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+    try { localStorage.setItem(THEME_KEY, next); } catch(e){}
+    updateLabel();
+  });
+}
+
+/* ---------------- boot ---------------- */
+
+function boot(){
+  setupTheme();
+  renderTopbar();
+  renderWelcome();
+
+  backend = makeLocalBackend();
+  var footer = document.getElementById('sidebarFooter');
+  footer.classList.add('local');
+  document.getElementById('footerText').textContent = 'Saved to this browser only';
+
+  var didInitialCloudResume = false;
+  unsubTeams = backend.subscribeTeams(function(list){
+    teams = list;
+    renderTeamList();
+    renderTopbar();
+    if (selectedTeamId && !teams.find(function(t){ return t.id===selectedTeamId; })){
+      selectTeam(null);
+    }
+    if (!didInitialCloudResume){
+      didInitialCloudResume = true;
+      teams.forEach(function(t){ if (t.shareCode) startCloudSync(t.id, t.shareCode); });
+      tryJoinFromUrl();
+    }
+  });
+
+  setupBackup();
+}
+
+boot();
+
+})();
+</script>
+</body>
+</html>
