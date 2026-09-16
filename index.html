@@ -563,7 +563,11 @@ h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
    comfortably draggable at ~70-90px. */
 .draw-thickness{display:flex; align-items:center; gap:6px; flex:0 1 78px; min-width:64px;}
 .draw-thickness input[type=range]{
-  flex:1; accent-color:var(--accent); height:4px; cursor:pointer;
+  /* A <input type=range> has its own intrinsic min-width (its default
+     browser rendering width, well over 78px) that flexbox honors unless
+     told otherwise — without min-width:0 it refuses to shrink to fit this
+     narrower container and visually bleeds into the buttons after it. */
+  flex:1; min-width:0; accent-color:var(--accent); height:4px; cursor:pointer;
 }
 .draw-width-readout{
   font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint); width:32px; text-align:right;
@@ -759,6 +763,12 @@ h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
    (a hollow dot) only ever changes the edge point, so the center never
    moves — it spins/resizes around a fixed pivot. */
 .mp-lines-layer{position:absolute; inset:0; pointer-events:none;}
+/* One full-size overlay per line, so its :hover (triggered by the invisible
+   .line-hit strip below, or by a handle once visible) can reveal just that
+   line's own handles without a container-per-line breaking the percentage
+   positioning its children rely on (they still position relative to the
+   frame, since this wrapper is itself inset:0). */
+.line-item{position:absolute; inset:0; pointer-events:none;}
 .line-segment{
   position:absolute;
   height:3px; margin-top:-1.5px;
@@ -767,6 +777,16 @@ h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
   transform-origin:0 50%;
   box-shadow:0 1px 3px rgba(0,0,0,.4);
   pointer-events:none;
+}
+/* Invisible, generously-tall strip laid right over the (3px-thin) segment,
+   purely so hovering "near" the line — not just its exact pixel — is what
+   reveals the handles. */
+.line-hit{
+  position:absolute;
+  height:16px; margin-top:-8px;
+  transform-origin:0 50%;
+  pointer-events:auto;
+  cursor:pointer;
 }
 .line-handle{
   position:absolute;
@@ -777,6 +797,13 @@ h1,h2,h3{font-family:var(--font-display); margin:0; text-wrap:balance;}
   touch-action:none;
 }
 .line-handle.dragging{cursor:grabbing; z-index:6;}
+@media (hover:hover){
+  /* Hidden until you mouse near the line (or are actively dragging one) —
+     touch has no hover, so this stays out of the coarse-pointer path
+     entirely and those handles stay visible, same as before. */
+  .line-handle{opacity:0; transition:opacity .12s, filter .1s;}
+  .line-item:hover .line-handle, .line-handle.dragging{opacity:1;}
+}
 .line-handle-center{
   width:22px; height:22px;
   background:#3ECF6B;
@@ -2111,9 +2138,11 @@ function setupDrawing(root){
     var ln = linesList().filter(function(l){ return l.id===id; })[0];
     if (!ln) return;
     var seg = linesLayer.querySelector('.line-segment[data-line-id="' + id + '"]');
+    var hit = linesLayer.querySelector('.line-hit[data-line-id="' + id + '"]');
     var centerEl = linesLayer.querySelector('.line-handle-center[data-line-id="' + id + '"]');
     var edgeEl = linesLayer.querySelector('.line-handle-edge[data-line-id="' + id + '"]');
     if (seg) positionLineSegment(seg, ln);
+    if (hit) positionLineSegment(hit, ln);
     if (centerEl){ centerEl.style.left = (ln.cx*100)+'%'; centerEl.style.top = (ln.cy*100)+'%'; }
     if (edgeEl){ edgeEl.style.left = (ln.ex*100)+'%'; edgeEl.style.top = (ln.ey*100)+'%'; }
   }
@@ -2211,11 +2240,27 @@ function setupDrawing(root){
   function renderLines(){
     linesLayer.innerHTML = '';
     linesList().forEach(function(ln){
+      // Each line gets its own wrapper so a CSS :hover on the (otherwise
+      // pointer-events:none) wrapper — triggered by hovering the wide
+      // .line-hit strip inside it — can reveal that line's handles without
+      // touching any other line's handles.
+      var item = document.createElement('div');
+      item.className = 'line-item';
+      item.setAttribute('data-line-id', ln.id);
+
       var seg = document.createElement('div');
       seg.className = 'line-segment';
       seg.setAttribute('data-line-id', ln.id);
       positionLineSegment(seg, ln);
-      linesLayer.appendChild(seg);
+      item.appendChild(seg);
+
+      // Wider, invisible, pointer-events:auto strip so hovering "near" the
+      // line (not just exactly on the 3px-thin segment) reveals its handles.
+      var hit = document.createElement('div');
+      hit.className = 'line-hit';
+      hit.setAttribute('data-line-id', ln.id);
+      positionLineSegment(hit, ln);
+      item.appendChild(hit);
 
       var centerEl = document.createElement('div');
       centerEl.className = 'line-handle line-handle-center';
@@ -2225,7 +2270,7 @@ function setupDrawing(root){
       centerEl.innerHTML = '<button type="button" class="line-handle-remove" aria-label="Remove line" title="Remove line">' +
         '<svg width="9" height="9" viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
       '</button>';
-      linesLayer.appendChild(centerEl);
+      item.appendChild(centerEl);
       wireLineCenterDrag(centerEl, ln.id);
 
       var edgeEl = document.createElement('div');
@@ -2233,8 +2278,10 @@ function setupDrawing(root){
       edgeEl.setAttribute('data-line-id', ln.id);
       edgeEl.style.left = (ln.ex*100) + '%';
       edgeEl.style.top = (ln.ey*100) + '%';
-      linesLayer.appendChild(edgeEl);
+      item.appendChild(edgeEl);
       wireLineEdgeDrag(edgeEl, ln.id);
+
+      linesLayer.appendChild(item);
     });
   }
 
