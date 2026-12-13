@@ -1189,6 +1189,29 @@ svg{display:block;}
   .side-tab{padding:8px 13px; font-size:12px;}
   .modal{padding:18px;}
 }
+
+/* ---------- plans ---------- */
+.plan-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-top:1px solid var(--border, rgba(255,255,255,.08));}
+.plan-badge{font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.8;}
+.plan-badge.plan-solo,.plan-badge.plan-team{opacity:1;color:var(--accent, #ff4655);}
+.plan-btn{font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.85;}
+.plan-btn:hover{opacity:1;}
+.modal.plans{max-width:720px;}
+.plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0;}
+@media (max-width:640px){.plan-grid{grid-template-columns:1fr;}}
+.plan-card{border:1px solid var(--border, rgba(255,255,255,.12));border-radius:10px;padding:12px;}
+.plan-card.wanted{border-color:var(--accent, #ff4655);}
+.plan-card.current{background:rgba(127,127,127,.08);}
+.plan-card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+.plan-name{font-weight:600;}
+.plan-price{font-size:12px;opacity:.75;}
+.plan-card ul{margin:0;padding-left:18px;font-size:13px;line-height:1.5;}
+.plan-current{margin-top:8px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.7;}
+.plan-key-row{display:flex;gap:8px;}
+.plan-key-row input{flex:1;font:inherit;padding:8px 10px;border-radius:6px;border:1px solid var(--border, rgba(255,255,255,.15));background:transparent;color:inherit;}
+.plan-key-line code{font-size:12px;}
+.modal-actions a.btn{text-decoration:none;display:inline-flex;align-items:center;}
+.host-blocked{max-width:440px;margin:18vh auto;padding:0 20px;text-align:center;font-family:system-ui,sans-serif;}
 </style>
 <script>
 (function(){
@@ -1230,6 +1253,7 @@ svg{display:block;}
     <div class="team-list" id="teamList">
       <div class="empty-teams">Loading roster…</div>
     </div>
+    <div class="plan-row" id="planRow"></div>
     <div class="sidebar-footer" id="sidebarFooter">
       <span class="pulse"></span><span id="footerText">Connecting…</span>
     </div>
@@ -2505,6 +2529,7 @@ function setupDrawing(root){
   if (snapshotBtn){
     snapshotBtn.addEventListener('click', function(){
       if (snapshotBtn.disabled) return;
+      if (!requirePlan('solo', 'Saving the map as a diagram')) return;
       showAttachSnapshotModal(captureSnapshot());
     });
   }
@@ -2709,7 +2734,7 @@ function makeLocalBackend(){
     },
     addTeamWithData: function(name, shareCode, maps){
       var id = 'team_' + Math.random().toString(36).slice(2,10);
-      state.teams[id] = {name: name, createdAt: Date.now(), shareCode: shareCode || null};
+      state.teams[id] = {name: name, createdAt: Date.now(), shareCode: shareCode || null, joined: !!shareCode};
       Object.keys(maps || {}).forEach(function(mapId){
         state.maps[id + '|' + mapId] = maps[mapId];
       });
@@ -3008,6 +3033,7 @@ function pushLiveAbilityDrag(abilityId, posOrNull){
 }
 
 function shareTeam(teamId, onDone){
+  if (!hasPlan('team')){ onDone && onDone(null, 'Sharing with players is part of the Team plan.'); return; }
   var team = teams.find(function(t){ return t.id===teamId; });
   if (!team || !cloudEnabled) { onDone && onDone(null, 'Sharing isn’t set up yet.'); return; }
   var code = genShareCode();
@@ -3069,6 +3095,220 @@ function tryJoinFromUrl(){
   }).catch(function(){
     showModal({ title:'Couldn’t open that link', body:'Something went wrong reaching the shared strat book. Check your connection and try again.', confirmLabel:'OK', onConfirm:function(){} });
   });
+}
+
+/* ---------------- plans & license ---------------- */
+// Three plans, all on one Gumroad product with license keys turned on:
+//   Free  — no key. One enemy team of your own, every map, notes, drawing,
+//           agent + ability markers, export/import, and opening a strat book
+//           someone shared with you.
+//   Solo  — Gumroad version "Solo". Unlimited enemy teams, saving the map as
+//           a diagram on a strat, and the expanded presenting view.
+//   Team  — Gumroad version "Team". Everything in Solo, plus sharing a strat
+//           book live with players. One key works on up to TEAM_DEVICE_LIMIT
+//           devices (Gumroad counts each activation).
+//
+// This only gates the app's own buttons. Someone who edits the page code can
+// get around it; locking shared data in Firestore is a separate step.
+
+var GUMROAD_PRODUCT_ID = '';   // Gumroad product ID (product page > Content > License key module)
+var GUMROAD_PRODUCT_URL = '';  // the product's public link, e.g. https://name.gumroad.com/l/xxxx
+var PLAN_PRICES = { solo: '', team: '' }; // shown in the upgrade window, e.g. '$5'
+var SOLO_DEVICE_LIMIT = 3;
+var TEAM_DEVICE_LIMIT = 8;
+var LICENSE_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
+var LICENSE_KEY_LS = 'antiStratVault_license';
+var ALLOWED_HOSTS = ['declare77.github.io', 'localhost', '127.0.0.1'];
+
+var PLAN_RANK = { free: 0, solo: 1, team: 2 };
+var PLAN_LABEL = { free: 'Free', solo: 'Solo', team: 'Team' };
+
+function hostAllowed(){
+  return ALLOWED_HOSTS.indexOf(location.hostname) !== -1;
+}
+
+function loadLicense(){
+  try {
+    var raw = JSON.parse(localStorage.getItem(LICENSE_KEY_LS));
+    if (raw && raw.key && (raw.plan === 'solo' || raw.plan === 'team')) return raw;
+  } catch(e){}
+  return null;
+}
+function saveLicense(lic){
+  try {
+    if (lic) localStorage.setItem(LICENSE_KEY_LS, JSON.stringify(lic));
+    else localStorage.removeItem(LICENSE_KEY_LS);
+  } catch(e){}
+}
+
+var license = loadLicense();
+function currentPlan(){ return license ? license.plan : 'free'; }
+function hasPlan(plan){ return PLAN_RANK[currentPlan()] >= PLAN_RANK[plan]; }
+
+function planFromPurchase(purchase){
+  var v = String((purchase && (purchase.variants || purchase.variant)) || '');
+  return /team/i.test(v) ? 'team' : 'solo';
+}
+
+// Calls Gumroad's license check. A form-encoded POST with no custom headers,
+// so the browser sends it without a preflight.
+function gumroadVerify(key, countThisDevice){
+  var body = new URLSearchParams();
+  body.set('product_id', GUMROAD_PRODUCT_ID);
+  body.set('license_key', key);
+  body.set('increment_uses_count', countThisDevice ? 'true' : 'false');
+  return fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: body })
+    .then(function(res){ return res.json().catch(function(){ return {success:false}; }); });
+}
+
+function purchaseIsVoid(p){
+  return !p || p.refunded || p.chargebacked || p.disputed;
+}
+
+// Activate a key on this device. onDone(errorText|null)
+function activateLicense(key, onDone){
+  key = String(key || '').trim();
+  if (!key){ onDone('Paste the license key from your Gumroad receipt.'); return; }
+  if (!GUMROAD_PRODUCT_ID){ onDone('Licenses aren’t set up on this copy of the app yet.'); return; }
+  gumroadVerify(key, true).then(function(res){
+    if (!res || !res.success){ onDone('That key wasn’t recognised. Check it against your Gumroad receipt.'); return; }
+    var p = res.purchase;
+    if (purchaseIsVoid(p)){ onDone('That purchase was refunded or disputed, so the key no longer works.'); return; }
+    var plan = planFromPurchase(p);
+    var limit = plan === 'team' ? TEAM_DEVICE_LIMIT : SOLO_DEVICE_LIMIT;
+    if (typeof res.uses === 'number' && res.uses > limit){
+      onDone('This key is already on ' + limit + ' devices, the most a ' + PLAN_LABEL[plan] + ' key allows. Contact the seller to move it.');
+      return;
+    }
+    license = { key: key, plan: plan, checkedAt: Date.now() };
+    saveLicense(license);
+    onPlanChanged();
+    onDone(null);
+  }).catch(function(){
+    onDone('Couldn’t reach Gumroad to check the key. Check your connection and try again.');
+  });
+}
+
+function removeLicense(){
+  license = null;
+  saveLicense(null);
+  onPlanChanged();
+}
+
+// Quiet re-check every week, so a refunded key stops working. Network
+// failures keep the saved plan, so the app still works offline.
+function recheckLicense(){
+  if (!license || !GUMROAD_PRODUCT_ID) return;
+  if (Date.now() - (license.checkedAt || 0) < LICENSE_RECHECK_MS) return;
+  gumroadVerify(license.key, false).then(function(res){
+    if (res && res.success && !purchaseIsVoid(res.purchase)){
+      license.plan = planFromPurchase(res.purchase);
+      license.checkedAt = Date.now();
+      saveLicense(license);
+      onPlanChanged();
+    } else if (res && (res.success === false || purchaseIsVoid(res.purchase))){
+      removeLicense();
+    }
+  }).catch(function(){});
+}
+
+function ownTeams(){ return teams.filter(function(t){ return !t.joined; }); }
+
+function renderPlanBadge(){
+  var el = document.getElementById('planRow');
+  if (!el) return;
+  var plan = currentPlan();
+  el.innerHTML =
+    '<span class="plan-badge plan-' + plan + '">' + PLAN_LABEL[plan] + ' plan</span>' +
+    '<button class="plan-btn" id="planBtn">' + (plan === 'team' ? 'License' : 'Upgrade') + '</button>';
+  document.getElementById('planBtn').addEventListener('click', function(){ showPlansModal(null); });
+}
+
+function onPlanChanged(){
+  renderPlanBadge();
+  if (selectedTeamId && selectedMapId) renderMapDetail();
+}
+
+// Shown when a locked button is pressed. need = 'solo' | 'team'
+function requirePlan(need, featureText){
+  if (hasPlan(need)) return true;
+  showPlansModal({ need: need, feature: featureText });
+  return false;
+}
+
+function priceText(plan){
+  var p = PLAN_PRICES[plan];
+  return p ? (esc(p) + ' once') : 'One-time price';
+}
+
+function showPlansModal(reason){
+  var root = document.getElementById('modalRoot');
+  function close(){ root.innerHTML = ''; }
+  var plan = currentPlan();
+  var head = reason
+    ? '<h3>' + esc(reason.feature) + ' is part of ' + PLAN_LABEL[reason.need] + '</h3>'
+    : '<h3>Plans</h3>';
+  function card(id, title, price, items){
+    var cls = 'plan-card' + (plan === id ? ' current' : '') + (reason && reason.need === id ? ' wanted' : '');
+    return '<div class="' + cls + '">' +
+      '<div class="plan-card-head"><span class="plan-name">' + title + '</span><span class="plan-price">' + price + '</span></div>' +
+      '<ul>' + items.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+      (plan === id ? '<div class="plan-current">Your plan</div>' : '') +
+    '</div>';
+  }
+  var buy = GUMROAD_PRODUCT_URL
+    ? '<a class="btn danger" id="planBuy" href="' + esc(GUMROAD_PRODUCT_URL) + '" target="_blank" rel="noopener">Buy on Gumroad</a>'
+    : '';
+  var keyArea = license
+    ? '<p class="plan-key-line">This device uses a ' + PLAN_LABEL[license.plan] + ' key ending in <code>' + esc(license.key.slice(-6)) + '</code>.</p>' +
+      '<div class="modal-actions"><button class="btn" id="planRemove">Remove key from this device</button><button class="btn" id="planClose">Done</button></div>'
+    : '<div class="plan-key-row"><input type="text" id="planKeyInput" placeholder="Paste your license key" autocomplete="off" spellcheck="false"><button class="btn" id="planActivate">Activate</button></div>' +
+      '<div class="share-status" id="planStatus"></div>' +
+      '<div class="modal-actions">' + buy + '<button class="btn" id="planClose">Close</button></div>';
+  root.innerHTML =
+    '<div class="modal-backdrop" id="planBackdrop">' +
+      '<div class="modal wide plans">' +
+        head +
+        '<div class="plan-grid">' +
+          card('free', 'Free', 'Free', ['One enemy team of your own', 'Every map, notes and drawing', 'Agent and ability markers', 'Export and import', 'Open books shared with you']) +
+          card('solo', 'Solo', priceText('solo'), ['Everything in Free', 'Unlimited enemy teams', 'Save the map as a diagram on a strat', 'Expanded view for presenting', 'Up to ' + SOLO_DEVICE_LIMIT + ' devices']) +
+          card('team', 'Team', priceText('team'), ['Everything in Solo', 'Share strat books live with players', 'Players join free with your link', 'Up to ' + TEAM_DEVICE_LIMIT + ' devices for staff']) +
+        '</div>' +
+        keyArea +
+      '</div>' +
+    '</div>';
+  document.getElementById('planClose').addEventListener('click', close);
+  document.getElementById('planBackdrop').addEventListener('click', function(e){ if (e.target.id === 'planBackdrop') close(); });
+  var removeBtn = document.getElementById('planRemove');
+  if (removeBtn) removeBtn.addEventListener('click', function(){ removeLicense(); showPlansModal(null); });
+  var actBtn = document.getElementById('planActivate');
+  if (actBtn){
+    var input = document.getElementById('planKeyInput');
+    var go = function(){
+      var statusEl = document.getElementById('planStatus');
+      actBtn.disabled = true;
+      statusEl.textContent = 'Checking key…';
+      statusEl.className = 'share-status';
+      activateLicense(input.value, function(err){
+        if (err){
+          statusEl.textContent = err;
+          statusEl.className = 'share-status error';
+          actBtn.disabled = false;
+          return;
+        }
+        showPlansModal(null);
+      });
+    };
+    actBtn.addEventListener('click', go);
+    input.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
+    input.focus();
+  }
+}
+
+function showHostBlocked(){
+  document.body.innerHTML =
+    '<div class="host-blocked"><h1>Anti-Strat Vault</h1>' +
+    '<p>This copy of the app isn’t available here. Open it at its official address instead.</p></div>';
 }
 
 /* ---------------- app state ---------------- */
@@ -3858,6 +4098,7 @@ function unsubscribeMapDetail(){
 }
 
 function openAddTeam(){
+  if (ownTeams().length >= 1 && !requirePlan('solo', 'More than one enemy team')) return;
   var row = document.getElementById('addTeamRow');
   row.style.display = 'flex';
   var input = document.getElementById('addTeamInput');
@@ -3870,6 +4111,10 @@ function submitAddTeam(){
   var input = document.getElementById('addTeamInput');
   var val = input.value.trim();
   if (val){
+    if (ownTeams().length >= 1 && !requirePlan('solo', 'More than one enemy team')){
+      document.getElementById('addTeamRow').style.display = 'none';
+      return;
+    }
     backend.addTeam(val).then(function(id){ selectTeam(id); });
   }
   document.getElementById('addTeamRow').style.display = 'none';
@@ -3908,7 +4153,11 @@ teamListEl.addEventListener('click', function(e){
     var action = actionBtn.getAttribute('data-action');
     if (action==='rename') beginRenameTeam(teamId);
     else if (action==='delete') confirmDeleteTeam(teamId);
-    else if (action==='share') showShareModal(teamId);
+    else if (action==='share'){
+      var shTeam = teams.find(function(t){ return t.id===teamId; });
+      if (shTeam && !shTeam.shareCode && !requirePlan('team', 'Sharing with players')) return;
+      showShareModal(teamId);
+    }
     return;
   }
   var row = e.target.closest('.team-row');
@@ -3945,6 +4194,7 @@ content.addEventListener('click', function(e){
     return;
   }
   if (e.target.closest('#mpExpandBtn')){
+    if (!requirePlan('solo', 'The presenting view')) return;
     var m = MAPS.find(function(x){ return x.id===selectedMapId; });
     if (m && m.minimap) showLightbox(m.minimap, m.name);
     return;
@@ -4098,6 +4348,8 @@ function setupBackup(){
         return;
       }
       var teamCount = payload.teams ? Object.keys(payload.teams).length : 0;
+      var ownCount = payload.teams ? Object.keys(payload.teams).filter(function(k){ return !(payload.teams[k] && payload.teams[k].joined); }).length : 0;
+      if (ownCount > 1 && !requirePlan('solo', 'Importing more than one enemy team')) return;
       showModal({
         title: 'Import ' + teamCount + ' team' + (teamCount===1?'':'s') + '?',
         body: 'This replaces everything currently saved in this browser with the contents of the file. This can’t be undone.',
@@ -4150,7 +4402,10 @@ function setupTheme(){
 /* ---------------- boot ---------------- */
 
 function boot(){
+  if (!hostAllowed()){ showHostBlocked(); return; }
   setupTheme();
+  renderPlanBadge();
+  recheckLicense();
   renderTopbar();
   renderWelcome();
 
