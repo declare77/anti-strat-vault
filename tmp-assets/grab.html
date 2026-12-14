@@ -14,7 +14,12 @@ var sets={
  a:[H+'displayicon.png',H+'abilities/ability1/displayicon.png',H+'abilities/ability2/displayicon.png',H+'abilities/grenade/displayicon.png',H+'abilities/ultimate/displayicon.png',H+'abilities/passive/displayicon.png'],
  b:[J+'displayicon.png',J+'abilities/ability1/displayicon.png']
 };
-var p=(location.search.match(/p=(\w)/)||[0,'a'])[1];
+var qm=location.search.match(/q=(\d)/);
+if(qm){var q=+qm[1];var ox=(q%2)*512,oy=Math.floor(q/2)*512;
+ ['k','w'].forEach(function(c,j){var d=document.createElement('div');d.className='cell '+c;d.style.width='512px';d.style.height='512px';d.style.left=(10+j*520)+'px';d.style.top='10px';
+ var im=document.createElement('img');im.src=H+'displayicon.png';im.style.position='absolute';im.style.left=(-ox)+'px';im.style.top=(-oy)+'px';im.style.maxWidth='none';d.appendChild(im);document.body.appendChild(d);});
+}
+var p=(location.search.match(/p=(\w)/)||[0,qm?'z':'a'])[1]; sets.z=[];
 sets[p].forEach(function(u,i){
   var col=i%2,row=Math.floor(i/2);
   var x=10+col*540,y=10+row*280;
