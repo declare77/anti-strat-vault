@@ -1220,6 +1220,14 @@ svg{display:block;}
 .plan-key-row{display:flex;gap:8px;}
 .plan-key-row input{flex:1;font:inherit;padding:8px 10px;border-radius:6px;border:1px solid var(--border, rgba(255,255,255,.15));background:transparent;color:inherit;}
 .plan-key-line code{font-size:12px;}
+.plan-shared-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-dim);margin:8px 0 2px;cursor:pointer;}
+.seat-notice{color:var(--warn);}
+.seat-full-head{font-size:13px;margin:4px 0 8px;}
+.seat-list{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:6px;}
+.seat-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border, rgba(255,255,255,.15));border-radius:6px;}
+.seat-name{flex:1;font-size:13px;}
+.seat-when{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+.seat-full-foot{font-size:11.5px;color:var(--text-faint);margin:0 0 6px;}
 .modal-actions a.btn{text-decoration:none;display:inline-flex;align-items:center;}
 .host-blocked{max-width:440px;margin:18vh auto;padding:0 20px;text-align:center;font-family:system-ui,sans-serif;}
 </style>
@@ -3341,11 +3349,23 @@ function tryJoinFromUrl(){
 //   Solo  — Gumroad version "Solo". Unlimited enemy teams, saving the map as
 //           a diagram on a strat, and the expanded presenting view.
 //   Team  — Gumroad version "Team". Everything in Solo, plus sharing a strat
-//           book live with players. One key works on up to TEAM_DEVICE_LIMIT
-//           devices (Gumroad counts each activation).
+//           book live with players.
+//
+// Device seats: a key can be in use on SOLO_DEVICE_LIMIT / TEAM_DEVICE_LIMIT
+// browsers at the same time, not "ever". Each browser that activates a key
+// takes a seat, kept in Firestore under licenseSeats/{sha256 of the key}
+// (the raw key is never stored there). Opening the app refreshes the seat's
+// last-used time. A seat unused for SEAT_IDLE_MS frees itself, a seat from a
+// "public or shared computer" activation frees itself after
+// SHARED_SEAT_IDLE_MS, and "Remove key from this device" frees it at once.
+// When every seat is taken, the coach sees their devices and signs one out
+// themselves, so nobody needs to contact the seller.
+//
+// Gumroad is only asked whether the key is real and which plan it is for
+// (increment_uses_count is always false).
 //
 // This only gates the app's own buttons. Someone who edits the page code can
-// get around it; locking shared data in Firestore is a separate step.
+// get around it; there is no server to enforce it.
 
 var GUMROAD_PRODUCT_ID = 'Dqam-J8e-rJ_nhGNycB2_Q==';   // Gumroad product ID (product page > Content > License key module)
 var GUMROAD_PRODUCT_URL = 'https://antistratvault.gumroad.com/l/anti-strat-vault';  // the product's public link, e.g. https://name.gumroad.com/l/xxxx
@@ -3354,6 +3374,13 @@ var SOLO_DEVICE_LIMIT = 3;
 var TEAM_DEVICE_LIMIT = 8;
 var LICENSE_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
 var LICENSE_KEY_LS = 'antiStratVault_license';
+var DEVICE_ID_LS = 'antiStratVault_device';
+var SEAT_IDLE_MS = 30 * 24 * 60 * 60 * 1000;        // normal seat frees itself after 30 days unused
+var SHARED_SEAT_IDLE_MS = 12 * 60 * 60 * 1000;      // public/shared computer seat: 12 hours
+var SEAT_TOUCH_MS = 60 * 60 * 1000;                 // refresh last-used at most once an hour
+var SHARED_SEAT_HEARTBEAT_MS = 30 * 60 * 1000;      // keep a public seat alive while the tab is open
+var SEATS_COLLECTION = 'licenseSeats';
+var SEAT_TIMEOUT_MS = 8000;                         // give up on the seat store after this and let the key work
 var ALLOWED_HOSTS = ['declare77.github.io', 'localhost', '127.0.0.1'];
 
 var PLAN_RANK = { free: 0, solo: 1, team: 2 };
@@ -3363,18 +3390,166 @@ function hostAllowed(){
   return ALLOWED_HOSTS.indexOf(location.hostname) !== -1;
 }
 
+// A key activated as "public or shared computer" lives in sessionStorage,
+// so it is gone when the tab closes; any other key lives in localStorage.
 function loadLicense(){
-  try {
-    var raw = JSON.parse(localStorage.getItem(LICENSE_KEY_LS));
-    if (raw && raw.key && (raw.plan === 'solo' || raw.plan === 'team')) return raw;
-  } catch(e){}
+  var stores = [];
+  try { stores.push(localStorage); } catch(e){}
+  try { stores.push(sessionStorage); } catch(e){}
+  for (var i=0;i<stores.length;i++){
+    try {
+      var raw = JSON.parse(stores[i].getItem(LICENSE_KEY_LS));
+      if (raw && raw.key && (raw.plan === 'solo' || raw.plan === 'team')) return raw;
+    } catch(e){}
+  }
   return null;
 }
 function saveLicense(lic){
+  try { localStorage.removeItem(LICENSE_KEY_LS); } catch(e){}
+  try { sessionStorage.removeItem(LICENSE_KEY_LS); } catch(e){}
+  if (!lic) return;
   try {
-    if (lic) localStorage.setItem(LICENSE_KEY_LS, JSON.stringify(lic));
-    else localStorage.removeItem(LICENSE_KEY_LS);
+    (lic.shared ? sessionStorage : localStorage).setItem(LICENSE_KEY_LS, JSON.stringify(lic));
   } catch(e){}
+}
+
+// One random id per browser (per tab session for a public-computer key).
+function deviceId(shared){
+  var store;
+  try { store = shared ? sessionStorage : localStorage; } catch(e){ store = null; }
+  var id = null;
+  try { id = store && store.getItem(DEVICE_ID_LS); } catch(e){}
+  if (!id || !/^[a-z0-9]{12,40}$/.test(id)){
+    id = '';
+    var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    var rnd = (window.crypto && crypto.getRandomValues) ? crypto.getRandomValues(new Uint8Array(20)) : null;
+    for (var i=0;i<20;i++) id += chars[(rnd ? rnd[i] : Math.floor(Math.random()*256)) % chars.length];
+    try { store && store.setItem(DEVICE_ID_LS, id); } catch(e){}
+  }
+  return id;
+}
+
+function deviceLabel(){
+  var ua = navigator.userAgent || '';
+  var browser = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\/|CriOS/.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  var os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android'
+    : /CrOS/.test(ua) ? 'Chromebook' : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac'
+    : /Linux/.test(ua) ? 'Linux' : 'a computer';
+  return browser + ' on ' + os;
+}
+
+function seatLimit(plan){ return plan === 'team' ? TEAM_DEVICE_LIMIT : SOLO_DEVICE_LIMIT; }
+
+// licenseSeats doc id: SHA-256 of the key, so the raw key never leaves the browser
+// except to Gumroad.
+function seatDocId(key){
+  var data = new TextEncoder().encode('anti-strat-vault/seat/v1:' + String(key).trim());
+  return crypto.subtle.digest('SHA-256', data).then(function(buf){
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ('0' + b.toString(16)).slice(-2); }).join('');
+  });
+}
+
+// Drops seats nobody has used for a while.
+function liveSeats(seats, now){
+  var out = {};
+  Object.keys(seats || {}).forEach(function(id){
+    var st = seats[id];
+    if (!st || typeof st.lastUsed !== 'number') return;
+    var idle = st.shared ? SHARED_SEAT_IDLE_MS : SEAT_IDLE_MS;
+    if (now - st.lastUsed < idle) out[id] = st;
+  });
+  return out;
+}
+
+function seatList(seats, myId){
+  return Object.keys(seats).map(function(id){
+    var st = seats[id];
+    return { id: id, label: st.label || 'A device', lastUsed: st.lastUsed, shared: !!st.shared, mine: id === myId };
+  }).sort(function(a,b){ return b.lastUsed - a.lastUsed; });
+}
+
+// Takes (or refreshes) this browser's seat for a key.
+//   opts.shared    — public/shared computer seat
+//   opts.replaceId — sign that device out first
+//   opts.onlyIfMine — don't add a new seat, only refresh an existing one
+// Resolves {ok:true} | {full:true, seats:[...], limit} | {missing:true}.
+// If the seat store can't be reached, resolves {ok:true, offline:true}:
+// the key still works and the seat is claimed on a later open.
+function claimSeat(key, plan, opts){
+  opts = opts || {};
+  if (!cloudEnabled || !db || !(window.crypto && crypto.subtle)) return Promise.resolve({ ok:true, offline:true });
+  var myId = deviceId(!!opts.shared);
+  var limit = seatLimit(plan);
+  var work = seatDocId(key).then(function(docId){
+    var ref = db.collection(SEATS_COLLECTION).doc(docId);
+    return db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        var now = Date.now();
+        var data = snap.exists ? (snap.data() || {}) : {};
+        var stored = data.seats || {};
+        var seats = liveSeats(stored, now);
+        var changed = Object.keys(seats).length !== Object.keys(stored).length;
+        if (opts.replaceId && opts.replaceId !== myId && seats[opts.replaceId]){
+          delete seats[opts.replaceId];
+          changed = true;
+        }
+        var mine = seats[myId];
+        if (mine){
+          if (now - mine.lastUsed >= SEAT_TOUCH_MS || mine.label !== deviceLabel()){
+            seats[myId] = { label: deviceLabel(), lastUsed: now, shared: !!mine.shared };
+            changed = true;
+          }
+        } else if (opts.onlyIfMine){
+          if (changed) tx.set(ref, { seats: seats, updatedAt: now });
+          return { missing:true, room: Object.keys(seats).length < limit };
+        } else if (Object.keys(seats).length < limit){
+          seats[myId] = { label: deviceLabel(), lastUsed: now, shared: !!opts.shared };
+          changed = true;
+        } else {
+          if (changed) tx.set(ref, { seats: seats, updatedAt: now });
+          return { full:true, limit: limit, seats: seatList(seats, myId) };
+        }
+        if (changed) tx.set(ref, { seats: seats, updatedAt: now });
+        return { ok:true };
+      });
+    });
+  });
+  // A seat store that is slow or unreachable never blocks the key.
+  var timeout = new Promise(function(resolve){
+    setTimeout(function(){ resolve({ ok:true, offline:true, timedOut:true }); }, SEAT_TIMEOUT_MS);
+  });
+  return Promise.race([work, timeout]).catch(function(err){
+    try { console.warn('Seat check skipped:', err && (err.code || err.message || err)); } catch(e){}
+    return { ok:true, offline:true };
+  });
+}
+
+function releaseSeat(key, shared){
+  if (!cloudEnabled || !db || !(window.crypto && crypto.subtle)) return Promise.resolve();
+  var myId = deviceId(!!shared);
+  return seatDocId(key).then(function(docId){
+    var ref = db.collection(SEATS_COLLECTION).doc(docId);
+    return db.runTransaction(function(tx){
+      return tx.get(ref).then(function(snap){
+        if (!snap.exists) return;
+        var seats = liveSeats((snap.data() || {}).seats, Date.now());
+        delete seats[myId];
+        tx.set(ref, { seats: seats, updatedAt: Date.now() });
+      });
+    });
+  }).catch(function(){});
+}
+
+function timeAgo(ms){
+  var d = Math.max(0, Date.now() - ms);
+  var m = Math.round(d / 60000);
+  if (m < 2) return 'just now';
+  if (m < 60) return m + ' minutes ago';
+  var h = Math.round(m / 60);
+  if (h < 24) return h + (h === 1 ? ' hour ago' : ' hours ago');
+  var days = Math.round(h / 24);
+  return days + (days === 1 ? ' day ago' : ' days ago');
 }
 
 var license = loadLicense();
@@ -3401,34 +3576,75 @@ function purchaseIsVoid(p){
   return !p || p.refunded || p.chargebacked || p.disputed;
 }
 
-// Activate a key on this device. onDone(errorText|null)
-function activateLicense(key, onDone){
+// Activate a key on this device.
+//   opts.shared    — public or shared computer: forget the key when the tab
+//                    closes and free the seat after SHARED_SEAT_IDLE_MS
+//   opts.replaceId — the device the coach chose to sign out to make room
+// onDone(errorText|null, full) — full is {plan, limit, seats} when every seat is taken.
+function activateLicense(key, opts, onDone){
+  if (typeof opts === 'function'){ onDone = opts; opts = {}; }
+  opts = opts || {};
   key = String(key || '').trim();
   if (!key){ onDone('Paste the license key from your Gumroad receipt.'); return; }
   if (!GUMROAD_PRODUCT_ID){ onDone('Licenses aren’t set up on this copy of the app yet.'); return; }
-  gumroadVerify(key, true).then(function(res){
+  gumroadVerify(key, false).then(function(res){
     if (!res || !res.success){ onDone('That key wasn’t recognised. Check it against your Gumroad receipt.'); return; }
     var p = res.purchase;
     if (purchaseIsVoid(p)){ onDone('That purchase was refunded or disputed, so the key no longer works.'); return; }
     var plan = planFromPurchase(p);
-    var limit = plan === 'team' ? TEAM_DEVICE_LIMIT : SOLO_DEVICE_LIMIT;
-    if (typeof res.uses === 'number' && res.uses > limit){
-      onDone('This key is already on ' + limit + ' devices, the most a ' + PLAN_LABEL[plan] + ' key allows. Contact the seller to move it.');
-      return;
-    }
-    license = { key: key, plan: plan, checkedAt: Date.now() };
-    saveLicense(license);
-    onPlanChanged();
-    onDone(null);
+    return claimSeat(key, plan, { shared: !!opts.shared, replaceId: opts.replaceId }).then(function(seat){
+      if (seat.full){ onDone(null, { plan: plan, limit: seat.limit, seats: seat.seats }); return; }
+      license = { key: key, plan: plan, checkedAt: Date.now(), shared: !!opts.shared };
+      saveLicense(license);
+      startSeatHeartbeat();
+      onPlanChanged();
+      onDone(null);
+    });
   }).catch(function(){
     onDone('Couldn’t reach Gumroad to check the key. Check your connection and try again.');
   });
 }
 
 function removeLicense(){
+  if (license) releaseSeat(license.key, license.shared);
   license = null;
   saveLicense(null);
+  stopSeatHeartbeat();
   onPlanChanged();
+}
+
+// Opening the app refreshes this browser's seat. If the coach signed this
+// device out from another one and the key has no free seat now, the key is
+// taken off this device and the plans window says why.
+var seatSignedOutNotice = false;
+function refreshSeat(){
+  if (!license) return Promise.resolve();
+  var lic = license;
+  return claimSeat(lic.key, lic.plan, { shared: !!lic.shared, onlyIfMine: true }).then(function(r){
+    if (license !== lic) return;
+    if (r.missing){
+      if (r.room) return claimSeat(lic.key, lic.plan, { shared: !!lic.shared });
+      license = null;
+      saveLicense(null);
+      stopSeatHeartbeat();
+      seatSignedOutNotice = true;
+      onPlanChanged();
+      showPlansModal(null);
+    }
+  });
+}
+
+var seatHeartbeatTimer = null;
+function startSeatHeartbeat(){
+  stopSeatHeartbeat();
+  if (!license || !license.shared) return;
+  seatHeartbeatTimer = setInterval(function(){
+    if (document.visibilityState === 'hidden') return;
+    refreshSeat();
+  }, SHARED_SEAT_HEARTBEAT_MS);
+}
+function stopSeatHeartbeat(){
+  if (seatHeartbeatTimer){ clearInterval(seatHeartbeatTimer); seatHeartbeatTimer = null; }
 }
 
 // Quiet re-check every week, so a refunded key stops working. Network
@@ -3495,11 +3711,19 @@ function showPlansModal(reason){
   var buy = GUMROAD_PRODUCT_URL
     ? '<a class="btn danger" id="planBuy" href="' + esc(GUMROAD_PRODUCT_URL) + '" target="_blank" rel="noopener">Buy on Gumroad</a>'
     : '';
+  var notice = seatSignedOutNotice
+    ? '<p class="plan-key-line seat-notice">This device was signed out of your key from another device. Paste the key again to use it here.</p>'
+    : '';
+  seatSignedOutNotice = false;
   var keyArea = license
-    ? '<p class="plan-key-line">This device uses a ' + PLAN_LABEL[license.plan] + ' key ending in <code>' + esc(license.key.slice(-6)) + '</code>.</p>' +
+    ? '<p class="plan-key-line">This device uses a ' + PLAN_LABEL[license.plan] + ' key ending in <code>' + esc(license.key.slice(-6)) + '</code>' +
+        (license.shared ? ', and forgets it when this tab closes.' : '.') + '</p>' +
       '<div class="modal-actions"><button class="btn" id="planRemove">Remove key from this device</button><button class="btn" id="planClose">Done</button></div>'
-    : '<div class="plan-key-row"><input type="text" id="planKeyInput" placeholder="Paste your license key" autocomplete="off" spellcheck="false"><button class="btn" id="planActivate">Activate</button></div>' +
+    : notice +
+      '<div class="plan-key-row"><input type="text" id="planKeyInput" placeholder="Paste your license key" autocomplete="off" spellcheck="false"><button class="btn" id="planActivate">Activate</button></div>' +
+      '<label class="plan-shared-row"><input type="checkbox" id="planShared"> Public or shared computer: forget my key when this tab closes</label>' +
       '<div class="share-status" id="planStatus"></div>' +
+      '<div class="seat-full" id="seatFull"></div>' +
       '<div class="modal-actions">' + buy + '<button class="btn" id="planClose">Close</button></div>';
   root.innerHTML =
     '<div class="modal-backdrop" id="planBackdrop">' +
@@ -3507,8 +3731,8 @@ function showPlansModal(reason){
         head +
         '<div class="plan-grid">' +
           card('free', 'Free', 'Free', ['One enemy team of your own', 'Every map, notes and drawing', 'Agent and ability markers', 'Export and import', 'Open books shared with you']) +
-          card('solo', 'Solo', priceText('solo'), ['Everything in Free', 'Unlimited enemy teams', 'Save the map as a diagram on a strat', 'Expanded view for presenting', 'Up to ' + SOLO_DEVICE_LIMIT + ' devices']) +
-          card('team', 'Team', priceText('team'), ['Everything in Solo', 'Share strat books live with players', 'Players join free with your link', 'Up to ' + TEAM_DEVICE_LIMIT + ' devices for staff']) +
+          card('solo', 'Solo', priceText('solo'), ['Everything in Free', 'Unlimited enemy teams', 'Save the map as a diagram on a strat', 'Expanded view for presenting', 'Use on ' + SOLO_DEVICE_LIMIT + ' devices at once']) +
+          card('team', 'Team', priceText('team'), ['Everything in Solo', 'Share strat books live with players', 'Players join free with your link', 'Use on ' + TEAM_DEVICE_LIMIT + ' devices at once for staff']) +
         '</div>' +
         keyArea +
       '</div>' +
@@ -3520,23 +3744,41 @@ function showPlansModal(reason){
   var actBtn = document.getElementById('planActivate');
   if (actBtn){
     var input = document.getElementById('planKeyInput');
-    var go = function(){
+    var sharedBox = document.getElementById('planShared');
+    var fullEl = document.getElementById('seatFull');
+    var go = function(replaceId){
       var statusEl = document.getElementById('planStatus');
       actBtn.disabled = true;
-      statusEl.textContent = 'Checking key…';
+      statusEl.textContent = replaceId ? 'Signing that device out…' : 'Checking key…';
       statusEl.className = 'share-status';
-      activateLicense(input.value, function(err){
+      activateLicense(input.value, { shared: sharedBox.checked, replaceId: replaceId }, function(err, full){
         if (err){
           statusEl.textContent = err;
           statusEl.className = 'share-status error';
           actBtn.disabled = false;
           return;
         }
+        if (full){
+          statusEl.textContent = '';
+          actBtn.disabled = false;
+          fullEl.innerHTML =
+            '<p class="seat-full-head">This ' + PLAN_LABEL[full.plan] + ' key is in use on ' + full.limit + ' devices, the most it allows at once. Sign one out to use it here.</p>' +
+            '<ul class="seat-list">' + full.seats.map(function(st){
+              return '<li><span class="seat-name">' + esc(st.label) + (st.shared ? ' (public computer)' : '') + '</span>' +
+                '<span class="seat-when">Last used ' + esc(timeAgo(st.lastUsed)) + '</span>' +
+                '<button class="btn seat-out" data-seat="' + esc(st.id) + '">Sign out</button></li>';
+            }).join('') + '</ul>' +
+            '<p class="seat-full-foot">A device you haven’t opened the app on for 30 days frees its seat by itself.</p>';
+          Array.prototype.forEach.call(fullEl.querySelectorAll('.seat-out'), function(b){
+            b.addEventListener('click', function(){ fullEl.innerHTML = ''; go(b.getAttribute('data-seat')); });
+          });
+          return;
+        }
         showPlansModal(null);
       });
     };
-    actBtn.addEventListener('click', go);
-    input.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
+    actBtn.addEventListener('click', function(){ go(null); });
+    input.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(null); });
     input.focus();
   }
 }
@@ -4643,6 +4885,8 @@ function boot(){
   setupTheme();
   renderPlanBadge();
   recheckLicense();
+  refreshSeat();
+  startSeatHeartbeat();
   renderTopbar();
   renderWelcome();
 
