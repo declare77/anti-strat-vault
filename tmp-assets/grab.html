@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>tmp</title>
+<style>
+html,body{margin:0;background:#808080;font:12px monospace;color:#000}
+.cell{position:absolute;width:256px;height:256px;overflow:hidden}
+.cell img{display:block}
+.k{background:#000}.w{background:#fff}
+.cap{position:absolute;font:11px monospace}
+</style></head><body>
+<script>
+var H='https://media.valorant-api.com/agents/ddd5a15c-4fbe-42fa-3789-11a55ca5ee04/';
+var J='https://media.valorant-api.com/agents/add6443a-41bd-e414-f6ad-e58d267f4e95/';
+var sets={
+ a:[H+'displayicon.png',H+'abilities/ability1/displayicon.png',H+'abilities/ability2/displayicon.png',H+'abilities/grenade/displayicon.png',H+'abilities/ultimate/displayicon.png',H+'abilities/passive/displayicon.png'],
+ b:[J+'displayicon.png',J+'abilities/ability1/displayicon.png']
+};
+var p=(location.search.match(/p=(\w)/)||[0,'a'])[1];
+sets[p].forEach(function(u,i){
+  var col=i%2,row=Math.floor(i/2);
+  var x=10+col*540,y=10+row*280;
+  ['k','w'].forEach(function(c,j){
+    var d=document.createElement('div');d.className='cell '+c;d.style.left=(x+j*264)+'px';d.style.top=y+'px';
+    var im=document.createElement('img');im.src=u;d.appendChild(im);document.body.appendChild(d);
+    if(j===0){var cap=document.createElement('div');cap.className='cap';cap.style.left=x+'px';cap.style.top=(y+258)+'px';cap.id='c'+i;document.body.appendChild(cap);
+      im.onload=function(){document.getElementById('c'+i).textContent=i+': '+im.naturalWidth+'x'+im.naturalHeight;};
+      im.onerror=function(){document.getElementById('c'+i).textContent=i+': ERROR';};}
+  });
+});
+</script></body></html>
