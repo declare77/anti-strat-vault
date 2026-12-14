@@ -1380,7 +1380,7 @@ function refreshAllAgentViews(){
 // Each step is stored as its inverse, keyed by item id (never by object
 // identity), because a synced snapshot from another player replaces mapData
 // wholesale. Undo only ever reverts this browser's own steps; a step whose
-// item another player has since removed or changed back is skipped. The
+// item another player has since removed, moved or changed back is skipped. The
 // result is saved and synced like any other edit. Nothing here is shown to
 // the user and nothing is persisted: a reload starts a fresh history.
 var MAP_UNDO_LIMIT = 200;
@@ -1422,7 +1422,10 @@ function recordMapRemove(list, item, index){ recordMapChange({type:'remove', lis
 function recordMapMove(list, rec, before){
   if (!rec) return;
   var moved = Object.keys(before).some(function(f){ return rec[f] !== before[f]; });
-  if (moved) recordMapChange({type:'move', list:list, id:rec.id, before:before});
+  if (!moved) return;
+  var after = {};
+  Object.keys(before).forEach(function(f){ after[f] = rec[f]; });
+  recordMapChange({type:'move', list:list, id:rec.id, before:before, after:after});
 }
 function undoMapStep(op){
   var list, i;
@@ -1442,6 +1445,9 @@ function undoMapStep(op){
     list = overlayList(op.list); i = overlayIndexById(list, op.id);
     if (i < 0) return false;
     var rec = list[i], changed = false;
+    // Someone else has moved it since (another player, live): leave their
+    // move alone rather than yanking the item back over it.
+    if (op.after && Object.keys(op.after).some(function(f){ return rec[f] !== op.after[f]; })) return false;
     Object.keys(op.before).forEach(function(f){
       if (rec[f] !== op.before[f]){ rec[f] = op.before[f]; changed = true; }
     });
