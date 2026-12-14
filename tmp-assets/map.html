@@ -5,7 +5,7 @@
 var q=new URLSearchParams(location.search);
 var im=document.createElement('img');
 im.src='https://media.valorant-api.com/maps/'+q.get('u')+'/'+(q.get('f')||'displayicon.png');
-im.style.top=(-(+q.get('y')||0))+'px';
+im.style.top=(-(+q.get('y')||0))+'px';im.style.left=(-(+q.get('x')||0))+'px';
 document.body.appendChild(im);
 var c=document.createElement('div');c.id='cap';document.body.appendChild(c);
 im.onload=function(){c.textContent=im.naturalWidth+'x'+im.naturalHeight+(q.get('hide')?'':'');if(q.get('hide'))c.remove();};
