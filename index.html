@@ -1362,6 +1362,104 @@ function refreshAllAgentViews(){
   agentsRenderers.forEach(function(fn){ fn(); });
 }
 
+// ---- map undo history ----
+// One hidden, in-memory history per map (teamId|mapId) of every change this
+// browser made to the map overlay: strokes, agent and ability markers and
+// lines being added, moved or removed, and Clear. Undo walks it backwards.
+// Each step is stored as its inverse, keyed by item id (never by object
+// identity), because a synced snapshot from another player replaces mapData
+// wholesale. Undo only ever reverts this browser's own steps; a step whose
+// item another player has since removed or changed back is skipped. The
+// result is saved and synced like any other edit. Nothing here is shown to
+// the user and nothing is persisted: a reload starts a fresh history.
+var MAP_UNDO_LIMIT = 200;
+var mapUndoStacks = {};
+function mapUndoKey(){
+  return (selectedTeamId && selectedMapId) ? selectedTeamId + '|' + selectedMapId : null;
+}
+function cloneOverlayItem(o){ return JSON.parse(JSON.stringify(o)); }
+function overlayList(name){
+  if (!mapData) return [];
+  if (name === 'strokes'){
+    if (!mapData.drawing) mapData.drawing = {strokes:[]};
+    if (!Array.isArray(mapData.drawing.strokes)) mapData.drawing.strokes = [];
+    return mapData.drawing.strokes;
+  }
+  if (!Array.isArray(mapData[name])) mapData[name] = [];
+  return mapData[name];
+}
+function setOverlayList(name, list){
+  if (!mapData) return;
+  if (name === 'strokes'){ if (!mapData.drawing) mapData.drawing = {}; mapData.drawing.strokes = list; }
+  else mapData[name] = list;
+}
+function overlayIndexById(list, id){
+  for (var i=0;i<list.length;i++){ if (list[i] && list[i].id === id) return i; }
+  return -1;
+}
+function recordMapChange(op){
+  var k = mapUndoKey();
+  if (!k || !op) return;
+  var stack = mapUndoStacks[k] || (mapUndoStacks[k] = []);
+  stack.push(op);
+  if (stack.length > MAP_UNDO_LIMIT) stack.shift();
+}
+function recordMapAdd(list, id){ recordMapChange({type:'add', list:list, id:id}); }
+function recordMapRemove(list, item, index){ recordMapChange({type:'remove', list:list, item:cloneOverlayItem(item), index:index}); }
+// `before` holds only the fields a move/rotate touched (x,y or cx,cy,ex,ey).
+// A drag that ends exactly where it started records nothing.
+function recordMapMove(list, rec, before){
+  if (!rec) return;
+  var moved = Object.keys(before).some(function(f){ return rec[f] !== before[f]; });
+  if (moved) recordMapChange({type:'move', list:list, id:rec.id, before:before});
+}
+function undoMapStep(op){
+  var list, i;
+  if (op.type === 'add'){
+    list = overlayList(op.list); i = overlayIndexById(list, op.id);
+    if (i < 0) return false;
+    list.splice(i, 1);
+    return true;
+  }
+  if (op.type === 'remove'){
+    list = overlayList(op.list);
+    if (op.item.id && overlayIndexById(list, op.item.id) > -1) return false;
+    list.splice(Math.min(op.index, list.length), 0, cloneOverlayItem(op.item));
+    return true;
+  }
+  if (op.type === 'move'){
+    list = overlayList(op.list); i = overlayIndexById(list, op.id);
+    if (i < 0) return false;
+    var rec = list[i], changed = false;
+    Object.keys(op.before).forEach(function(f){
+      if (rec[f] !== op.before[f]){ rec[f] = op.before[f]; changed = true; }
+    });
+    return changed;
+  }
+  if (op.type === 'clear'){
+    var any = false;
+    ['strokes','agents','abilities','lines'].forEach(function(name){
+      var cur = overlayList(name);
+      var back = (op.before[name] || []).filter(function(it){
+        return !(it && it.id) || overlayIndexById(cur, it.id) < 0;
+      }).map(cloneOverlayItem);
+      if (back.length){ setOverlayList(name, back.concat(cur)); any = true; }
+    });
+    return any;
+  }
+  return false;
+}
+/** Reverts the most recent step that still applies. Returns true if the map changed. */
+function undoLastMapChange(){
+  var k = mapUndoKey();
+  var stack = k && mapUndoStacks[k];
+  if (!stack || !mapData) return false;
+  while (stack.length){
+    if (undoMapStep(stack.pop())) return true;
+  }
+  return false;
+}
+
 // ---- live mid-gesture preview (drawing a stroke / dragging an agent) ----
 // Separate from the authoritative save/sync path (flushSave -> pushMapToCloud
 // -> startCloudSync), which only ever carries a *finished* stroke or a
@@ -1574,7 +1672,7 @@ function buildDrawToolbarHTML(){
       '<button class="draw-tool-btn' + (drawTool.mode==='erase'?' active':'') + '" data-tool="erase" title="Eraser" aria-label="Eraser">' + ICON_ERASER + '</button>' +
       '<button class="draw-tool-btn' + (drawTool.mode==='line'?' active':'') + '" data-tool="line" title="Add a line — drag to draw it, then drag its center to move or its outer dot to rotate" aria-label="Add line">' + ICON_LINE + '</button>' +
       '<div class="draw-thickness"><input type="range" min="2" max="20" value="' + drawTool.width + '" class="draw-width-slider"><span class="draw-width-readout">' + drawTool.width + 'px</span></div>' +
-      '<button class="draw-tool-btn" data-tool="undo" title="Undo last stroke" aria-label="Undo last stroke">' + ICON_UNDO + '</button>' +
+      '<button class="draw-tool-btn" data-tool="undo" title="Undo last change" aria-label="Undo last change">' + ICON_UNDO + '</button>' +
       '<button class="draw-tool-btn" data-tool="clear" title="Clear drawing" aria-label="Clear all drawing">' + ICON_CLEAR + '</button>' +
     '</div>';
 }
@@ -1729,7 +1827,9 @@ function setupDrawing(root){
     if (!isDrawing) return;
     isDrawing = false;
     if (current && current.points.length > 0){
+      current.id = genId('stroke');
       strokes().push(current);
+      recordMapAdd('strokes', current.id);
       commitDrawChange();
     } else if (pendingDrawSaves === 0){
       isEditing = false;
@@ -1753,11 +1853,13 @@ function setupDrawing(root){
     if (currentLine){
       var a = currentLine.a, b = currentLine.b;
       if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 0.012){
-        linesList().push({
+        var newLine = {
           id: genId('line'),
           cx: round4((a[0]+b[0])/2), cy: round4((a[1]+b[1])/2),
           ex: round4(b[0]), ey: round4(b[1])
-        });
+        };
+        linesList().push(newLine);
+        recordMapAdd('lines', newLine.id);
         madeOne = true;
       }
     }
@@ -1841,11 +1943,23 @@ function setupDrawing(root){
     syncToolbarUI();
   });
   toolbar.querySelector('[data-tool="undo"]').addEventListener('click', function(){
-    strokes().pop();
+    if (!undoLastMapChange()) return;
     commitDrawChange();
-    redraw();
+    refreshAllLiveDrawing(); // repaint every open view's canvas (panel and expanded)
+    refreshAllAgentViews();
   });
   toolbar.querySelector('[data-tool="clear"]').addEventListener('click', function(){
+    if (mapData){
+      var beforeClear = {
+        strokes: overlayList('strokes').map(cloneOverlayItem),
+        agents: overlayList('agents').map(cloneOverlayItem),
+        abilities: overlayList('abilities').map(cloneOverlayItem),
+        lines: overlayList('lines').map(cloneOverlayItem)
+      };
+      if (beforeClear.strokes.length || beforeClear.agents.length || beforeClear.abilities.length || beforeClear.lines.length){
+        recordMapChange({type:'clear', before: beforeClear});
+      }
+    }
     if (mapData && mapData.drawing) mapData.drawing.strokes = [];
     if (mapData) mapData.agents = [];
     if (mapData) mapData.abilities = [];
@@ -1991,7 +2105,7 @@ function setupDrawing(root){
     var list = agentsList();
     var idx = -1;
     for (var i=0;i<list.length;i++){ if (list[i].id===id){ idx = i; break; } }
-    if (idx > -1){ list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
+    if (idx > -1){ recordMapRemove('agents', list[idx], idx); list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
     return false;
   }
 
@@ -2021,12 +2135,13 @@ function setupDrawing(root){
     var list = abilitiesList();
     var idx = -1;
     for (var i=0;i<list.length;i++){ if (list[i].id===id){ idx = i; break; } }
-    if (idx > -1){ list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
+    if (idx > -1){ recordMapRemove('abilities', list[idx], idx); list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
     return false;
   }
 
   function wireAbilityMarkerDrag(el, id){
     var dragging = false;
+    var dragStart = null;
     var lastAbilityLiveSendAt = 0;
     function throttledPushLiveAbilityDrag(pos){
       var now = Date.now();
@@ -2053,6 +2168,8 @@ function setupDrawing(root){
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      var startRec = abilitiesList().filter(function(a){ return a.id===id; })[0];
+      dragStart = startRec ? {x: startRec.x, y: startRec.y} : null;
       dragging = true;
       try { el.setPointerCapture(e.pointerId); } catch(err){}
       el.classList.add('dragging');
@@ -2063,10 +2180,14 @@ function setupDrawing(root){
       dragging = false;
       el.classList.remove('dragging', 'will-delete');
       pushLiveAbilityDrag(id, null); // the real position is committed now — clear the live ghost
+      var rec = abilitiesList().filter(function(a){ return a.id===id; })[0];
       if (allowDelete && e && typeof e.clientX === 'number' && !overFrame(e)){
+        // Undo brings it back where it was before this drag, not where it was dropped.
+        if (rec && dragStart){ rec.x = dragStart.x; rec.y = dragStart.y; }
         removeAbilityById(id);
         return;
       }
+      if (dragStart) recordMapMove('abilities', rec, dragStart);
       commitDrawChange();
       refreshAllAgentViews();
     }
@@ -2080,6 +2201,7 @@ function setupDrawing(root){
 
   function wireMarkerDrag(el, id){
     var dragging = false;
+    var dragStart = null;
     var lastAgentLiveSendAt = 0;
     function throttledPushLiveAgentDrag(pos){
       var now = Date.now();
@@ -2111,6 +2233,8 @@ function setupDrawing(root){
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      var startRec = agentsList().filter(function(a){ return a.id===id; })[0];
+      dragStart = startRec ? {x: startRec.x, y: startRec.y} : null;
       dragging = true;
       try { el.setPointerCapture(e.pointerId); } catch(err){}
       el.classList.add('dragging');
@@ -2124,10 +2248,14 @@ function setupDrawing(root){
       dragging = false;
       el.classList.remove('dragging', 'will-delete');
       pushLiveAgentDrag(id, null); // the real position is committed now — clear the live ghost
+      var rec = agentsList().filter(function(a){ return a.id===id; })[0];
       if (allowDelete && e && typeof e.clientX === 'number' && !overFrame(e)){
+        // Undo brings it back where it was before this drag, not where it was dropped.
+        if (rec && dragStart){ rec.x = dragStart.x; rec.y = dragStart.y; }
         removeAgentById(id);
         return;
       }
+      if (dragStart) recordMapMove('agents', rec, dragStart);
       commitDrawChange();
       refreshAllAgentViews();
     }
@@ -2181,7 +2309,7 @@ function setupDrawing(root){
     var list = linesList();
     var idx = -1;
     for (var i=0;i<list.length;i++){ if (list[i].id===id){ idx = i; break; } }
-    if (idx > -1){ list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
+    if (idx > -1){ recordMapRemove('lines', list[idx], idx); list.splice(idx,1); commitDrawChange(); refreshAllAgentViews(); return true; }
     return false;
   }
 
@@ -2191,6 +2319,7 @@ function setupDrawing(root){
   // and let go, or use its X button.
   function wireLineCenterDrag(el, id){
     var dragging = false;
+    var dragStart = null;
     function move(e){
       var rect = frame.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -2210,6 +2339,8 @@ function setupDrawing(root){
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      var startRec = linesList().filter(function(l){ return l.id===id; })[0];
+      dragStart = startRec ? {cx: startRec.cx, cy: startRec.cy, ex: startRec.ex, ey: startRec.ey} : null;
       dragging = true;
       try { el.setPointerCapture(e.pointerId); } catch(err){}
       el.classList.add('dragging');
@@ -2219,10 +2350,13 @@ function setupDrawing(root){
       if (!dragging) return;
       dragging = false;
       el.classList.remove('dragging', 'will-delete');
+      var rec = linesList().filter(function(l){ return l.id===id; })[0];
       if (allowDelete && e && typeof e.clientX === 'number' && !overFrame(e)){
+        if (rec && dragStart){ rec.cx = dragStart.cx; rec.cy = dragStart.cy; rec.ex = dragStart.ex; rec.ey = dragStart.ey; }
         removeLineById(id);
         return;
       }
+      if (dragStart) recordMapMove('lines', rec, dragStart);
       commitDrawChange();
     }
     el.addEventListener('pointerup', function(e){ finish(e, true); });
@@ -2238,6 +2372,7 @@ function setupDrawing(root){
   // shorten) around a pivot that stays exactly where it was.
   function wireLineEdgeDrag(el, id){
     var dragging = false;
+    var dragStart = null;
     function move(e){
       var rect = frame.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -2252,6 +2387,8 @@ function setupDrawing(root){
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      var startRec = linesList().filter(function(l){ return l.id===id; })[0];
+      dragStart = startRec ? {ex: startRec.ex, ey: startRec.ey} : null;
       dragging = true;
       try { el.setPointerCapture(e.pointerId); } catch(err){}
       el.classList.add('dragging');
@@ -2261,6 +2398,7 @@ function setupDrawing(root){
       if (!dragging) return;
       dragging = false;
       el.classList.remove('dragging');
+      if (dragStart) recordMapMove('lines', linesList().filter(function(l){ return l.id===id; })[0], dragStart);
       commitDrawChange();
     }
     el.addEventListener('pointerup', finish);
@@ -2362,9 +2500,13 @@ function setupDrawing(root){
       var x = clampPct((e.clientX - rect.left) / rect.width);
       var y = clampPct((e.clientY - rect.top) / rect.height);
       if (dragKind === 'ability'){
-        abilitiesList().push({id: genId('ability'), agent: ghostEl.getAttribute('data-agent'), key: dragAbilityKey, x: round4(x), y: round4(y)});
+        var newAbility = {id: genId('ability'), agent: ghostEl.getAttribute('data-agent'), key: dragAbilityKey, x: round4(x), y: round4(y)};
+        abilitiesList().push(newAbility);
+        recordMapAdd('abilities', newAbility.id);
       } else {
-        agentsList().push({id: genId('agent'), agent: ghostEl.getAttribute('data-agent'), side: selectedAgentSide, x: round4(x), y: round4(y)});
+        var newAgent = {id: genId('agent'), agent: ghostEl.getAttribute('data-agent'), side: selectedAgentSide, x: round4(x), y: round4(y)};
+        agentsList().push(newAgent);
+        recordMapAdd('agents', newAgent.id);
       }
       commitDrawChange();
       refreshAllAgentViews();
@@ -4364,6 +4506,7 @@ function setupBackup(){
         onConfirm: function(){
           selectTeam(null);
           var count = backend.importSnapshot(payload);
+          mapUndoStacks = {}; // the old steps refer to data that was just replaced
           setStatus('Imported ' + count + ' team' + (count===1?'':'s') + '.', 'ok');
         }
       });
