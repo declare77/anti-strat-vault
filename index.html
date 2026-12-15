@@ -3384,7 +3384,7 @@ var GUMROAD_PRODUCT_URL = 'https://antistratvault.gumroad.com/l/anti-strat-vault
 var PLAN_PRICES = { solo: '$9 USD', team: '$39 USD' }; // shown in the upgrade window, e.g. '$5'
 var SOLO_DEVICE_LIMIT = 3;
 var TEAM_DEVICE_LIMIT = 8;
-var LICENSE_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
+
 var LICENSE_KEY_LS = 'antiStratVault_license';
 var DEVICE_ID_LS = 'antiStratVault_device';
 var SEAT_IDLE_MS = 30 * 24 * 60 * 60 * 1000;        // normal seat frees itself after 30 days unused
@@ -3575,13 +3575,30 @@ function planFromPurchase(purchase){
 
 // Calls Gumroad's license check. A form-encoded POST with no custom headers,
 // so the browser sends it without a preflight.
+// Resolves with Gumroad's answer ({success:true|false, ...}). Rejects when
+// Gumroad can't give a real answer (offline, timeout, rate limit, server
+// error, a reply that isn't Gumroad's JSON), so callers keep the last good
+// result instead of treating an outage as a bad key.
+var GUMROAD_TIMEOUT_MS = 10000;
 function gumroadVerify(key, countThisDevice){
   var body = new URLSearchParams();
   body.set('product_id', GUMROAD_PRODUCT_ID);
   body.set('license_key', key);
   body.set('increment_uses_count', countThisDevice ? 'true' : 'false');
-  return fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: body })
-    .then(function(res){ return res.json().catch(function(){ return {success:false}; }); });
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = setTimeout(function(){ if (ctrl) ctrl.abort(); }, GUMROAD_TIMEOUT_MS);
+  var timedOut = new Promise(function(_, reject){ setTimeout(function(){ reject(new Error('timeout')); }, GUMROAD_TIMEOUT_MS + 50); });
+  var req = fetch('https://api.gumroad.com/v2/licenses/verify', { method: 'POST', body: body, signal: ctrl ? ctrl.signal : undefined })
+    .then(function(res){
+      clearTimeout(timer);
+      if (res.status === 429 || res.status >= 500) throw new Error('gumroad unavailable');
+      return res.json().catch(function(){ throw new Error('unreadable answer'); });
+    }, function(err){ clearTimeout(timer); throw err; })
+    .then(function(j){
+      if (!j || typeof j.success !== 'boolean') throw new Error('unreadable answer');
+      return j;
+    });
+  return Promise.race([req, timedOut]);
 }
 
 function purchaseIsVoid(p){
@@ -3659,19 +3676,26 @@ function stopSeatHeartbeat(){
   if (seatHeartbeatTimer){ clearInterval(seatHeartbeatTimer); seatHeartbeatTimer = null; }
 }
 
-// Quiet re-check every week, so a refunded key stops working. Network
-// failures keep the saved plan, so the app still works offline.
+// Every time the app opens it quietly checks the saved key with Gumroad in
+// the background (the page doesn't wait for it). A key Gumroad says is
+// disabled, unknown, refunded or disputed is taken off at once and the
+// plans window says why. If Gumroad can't be reached, the last good result
+// stands, so the app still works offline.
+var keyInactiveNotice = false;
 function recheckLicense(){
   if (!license || !GUMROAD_PRODUCT_ID) return;
-  if (Date.now() - (license.checkedAt || 0) < LICENSE_RECHECK_MS) return;
-  gumroadVerify(license.key, false).then(function(res){
-    if (res && res.success && !purchaseIsVoid(res.purchase)){
+  var lic = license;
+  gumroadVerify(lic.key, false).then(function(res){
+    if (license !== lic) return;
+    if (res.success && !purchaseIsVoid(res.purchase)){
       license.plan = planFromPurchase(res.purchase);
       license.checkedAt = Date.now();
       saveLicense(license);
       onPlanChanged();
-    } else if (res && (res.success === false || purchaseIsVoid(res.purchase))){
+    } else {
+      keyInactiveNotice = true;
       removeLicense();
+      showPlansModal(null);
     }
   }).catch(function(){});
 }
@@ -3746,7 +3770,9 @@ function showPlansModal(reason){
   var notice = seatSignedOutNotice
     ? '<p class="plan-key-line seat-notice">This device was signed out of your key from another device. Paste the key again to use it here.</p>'
     : '';
+  if (keyInactiveNotice) notice += '<p class="plan-key-line seat-notice">Your key is no longer active. It may have been disabled, refunded or disputed, so this browser is back on Free. Your teams are kept, and a working key opens them again.</p>';
   seatSignedOutNotice = false;
+  keyInactiveNotice = false;
   var keyArea = license
     ? '<p class="plan-key-line">This device uses a ' + PLAN_LABEL[license.plan] + ' key ending in <code>' + esc(license.key.slice(-6)) + '</code>' +
         (license.shared ? ', and forgets it when this tab closes.' : '.') + '</p>' +
