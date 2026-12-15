@@ -6,7 +6,8 @@ service cloud.firestore {
       allow read, write: if true;
       // One record per map, same access as the book itself.
       match /maps/{mapId} {
-        allow read, write: if mapId.matches('^[a-z]{2,20}$');
+        allow list: if true;
+        allow get, write: if mapId.matches('^[a-z]{2,20}$');
       }
     }
     match /licenseSeats/{keyHash} {
