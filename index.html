@@ -1311,6 +1311,7 @@ svg{display:block;}
 
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
 <script src="firebase-config.js"></script>
 <script>
 (function(){
@@ -2566,7 +2567,7 @@ function setupDrawing(root){
 
   // Repaint both the live-preview stroke overlay and the live agent-drag
   // ghosts for this view — called whenever a new live update arrives from
-  // another client (applyIncomingLive, fed by startCloudSync's onSnapshot).
+  // another client (applyIncomingLive, fed by the Realtime Database listener in syncLiveListener).
   function refreshLiveOverlay(){
     redraw();
     renderLiveAgentGhosts();
@@ -3055,6 +3056,7 @@ var db = null;
   try {
     var cfg = window.__FIREBASE_CONFIG__;
     if (cfg && cfg.apiKey && cfg.projectId && window.firebase){
+      if (!cfg.databaseURL) cfg = Object.assign({ databaseURL: 'https://' + cfg.projectId + '-default-rtdb.firebaseio.com' }, cfg);
       firebase.initializeApp(cfg);
       db = firebase.firestore();
       cloudEnabled = true;
@@ -3150,71 +3152,280 @@ function mergeIncomingPreservingImages(existingRaw, incoming){
 var cloudSubs = {};          // teamId -> unsubscribe fn
 var cloudLastApplied = {};   // teamId+'|'+mapId -> updatedAt already applied, to ignore our own echo
 
+/* Layout in Firestore (v2):
+ *   sharedTeams/{code}             { name, v:2, createdAt, updatedAt }   small header
+ *   sharedTeams/{code}/maps/{map}  one saved map each
+ * so a save on Haven sends only Haven to the players, not the whole book.
+ * Books shared before this change kept every map inside the header's `maps`
+ * field; the first browser to open one moves the maps into their own
+ * records (migrateSharedBook) and only then drops the old field. */
+function sharedHeaderRef(code){ return db.collection('sharedTeams').doc(code); }
+function sharedMapsRef(code){ return sharedHeaderRef(code).collection('maps'); }
+
+function applyIncomingMap(teamId, mapId, incoming){
+  if (!incoming || !MAPS.some(function(m){ return m.id === mapId; })) return;
+  var key = teamId + '|' + mapId;
+  var incomingTs = incoming.updatedAt || 0;
+  if (cloudLastApplied[key] && incomingTs <= cloudLastApplied[key]) return;
+  cloudLastApplied[key] = incomingTs;
+  var existingRaw = backend.getRawMap(teamId, mapId);
+  backend.saveMap(teamId, mapId, mergeIncomingPreservingImages(existingRaw, cloneMapFromCloud(incoming)));
+}
+
+var migratingBooks = {};
+function migrateSharedBook(code){
+  if (!cloudEnabled || migratingBooks[code]) return Promise.resolve();
+  migratingBooks[code] = true;
+  var headerRef = sharedHeaderRef(code);
+  return db.runTransaction(function(tx){
+    return tx.get(headerRef).then(function(snap){
+      var data = snap.exists ? (snap.data() || {}) : null;
+      var oldMaps = data && data.maps;
+      if (!oldMaps || typeof oldMaps !== 'object') return;
+      var ids = Object.keys(oldMaps).filter(function(id){ return MAPS.some(function(m){ return m.id === id; }) && oldMaps[id]; });
+      return Promise.all(ids.map(function(id){ return tx.get(sharedMapsRef(code).doc(id)); })).then(function(existing){
+        ids.forEach(function(id, i){
+          var cur = existing[i].exists ? (existing[i].data() || {}) : null;
+          if (!cur || (cur.updatedAt || 0) < (oldMaps[id].updatedAt || 0)) tx.set(sharedMapsRef(code).doc(id), oldMaps[id]);
+        });
+        tx.update(headerRef, { maps: firebase.firestore.FieldValue.delete(), live: firebase.firestore.FieldValue.delete(), v: 2 });
+      });
+    });
+  }).catch(function(err){ console.warn('moving shared book failed', err); })
+    .then(function(){ migratingBooks[code] = false; });
+}
+
 function startCloudSync(teamId, code){
   stopCloudSync(teamId);
   if (!cloudEnabled || !code) return;
-  cloudSubs[teamId] = db.collection('sharedTeams').doc(code).onSnapshot(function(snap){
+  var unsubHeader = sharedHeaderRef(code).onSnapshot(function(snap){
     if (!snap.exists) return;
     var data = snap.data() || {};
-    var maps = data.maps || {};
-    Object.keys(maps).forEach(function(mapId){
-      var incoming = maps[mapId];
-      if (!incoming) return;
-      var key = teamId + '|' + mapId;
-      var incomingTs = incoming.updatedAt || 0;
-      if (cloudLastApplied[key] && incomingTs <= cloudLastApplied[key]) return;
-      cloudLastApplied[key] = incomingTs;
-      var existingRaw = backend.getRawMap(teamId, mapId);
-      backend.saveMap(teamId, mapId, mergeIncomingPreservingImages(existingRaw, cloneMapFromCloud(incoming)));
-    });
+    if (data.maps && typeof data.maps === 'object'){
+      // Old layout (or an old copy of the app still open somewhere): show
+      // what it holds now, then move it into per-map records.
+      Object.keys(data.maps).forEach(function(mapId){ applyIncomingMap(teamId, mapId, data.maps[mapId]); });
+      migrateSharedBook(code);
+    }
     if (data.name){
       var t = teams.find(function(x){ return x.id===teamId; });
       if (t && t.name !== data.name) backend.renameTeam(teamId, data.name);
     }
-    // Live mid-gesture preview (see pushLiveStroke/pushLiveAgentDrag below)
-    // only matters for whichever map is actually open right now, and only
-    // for the team currently being viewed — this same listener also runs
-    // in the background for every OTHER shared team in the sidebar, whose
-    // live data we simply ignore.
-    if (teamId === selectedTeamId && selectedMapId){
-      applyIncomingLive((data.live && data.live[selectedMapId]) || {});
-    }
   }, function(err){ console.warn('cloud sync error', err); });
+  var unsubMaps = sharedMapsRef(code).onSnapshot(function(qs){
+    qs.docChanges().forEach(function(ch){
+      if (ch.type === 'removed') return;
+      applyIncomingMap(teamId, ch.doc.id, ch.doc.data());
+    });
+  }, function(err){ console.warn('cloud sync error', err); });
+  cloudSubs[teamId] = function(){ unsubHeader(); unsubMaps(); };
 }
 function stopCloudSync(teamId){
   if (cloudSubs[teamId]){ cloudSubs[teamId](); delete cloudSubs[teamId]; }
 }
 
-/** Pushes one map's freshly-saved data up to the shared doc, if this team is
- *  shared. Uses set(...,{merge:true}) with a real nested object (NOT a
- *  dotted-string key — that only means "nested path" for update(), not for
- *  set(..., {merge:true}), which stores a dotted string key as one literal
- *  field name) so pushing one map never clobbers another map's data another
- *  player just saved. */
+/** Pushes one map's freshly-saved data to its own record, if this team is
+ *  shared. Only that map's listeners download it. */
 function pushMapToCloud(teamId, mapId, payload){
   var team = teams.find(function(t){ return t.id===teamId; });
   if (!cloudEnabled || !team || !team.shareCode) return;
   var key = teamId + '|' + mapId;
   cloudLastApplied[key] = payload.updatedAt; // suppress the echo of our own write
-  var patch = { maps: {}, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-  patch.maps[mapId] = cloneMapForCloud(payload);
-  db.collection('sharedTeams').doc(team.shareCode).set(patch, {merge:true})
+  sharedMapsRef(team.shareCode).doc(mapId).set(cloneMapForCloud(payload))
     .catch(function(err){ console.warn('cloud push failed', err); });
 }
 
 /** The ephemeral "live" layer: in-progress gestures (a stroke still being
- *  drawn, an agent marker still being dragged), broadcast at a throttled
- *  rate (LIVE_THROTTLE_MS) straight from pointermove and cleared the moment
- *  the gesture ends, when the *authoritative* commit (flushSave ->
- *  pushMapToCloud) takes over as usual. Deliberately a `live.<mapId>` field
- *  on the SAME shared team doc startCloudSync already reads/writes — a
- *  separate subcollection would need its own Firestore security rule (this
- *  project's rule only covers the sharedTeams/{code} document itself, not
- *  arbitrary subcollections under it — confirmed the hard way against the
- *  real project: a subcollection write came back "Missing or insufficient
- *  permissions"). Keyed by CLIENT_ID per-field so concurrent gestures from
- *  different players don't stomp each other, and so every receiver can
- *  filter out the echo of its own broadcasts. */
+ *  drawn, an agent or ability marker still being dragged), broadcast at a
+ *  throttled rate (LIVE_THROTTLE_MS) and cleared the moment the gesture
+ *  ends, when the saved map record (flushSave -> pushMapToCloud) takes over.
+ *  It lives in Firebase Realtime Database at live/{code}/{mapId}/{clientId},
+ *  which only sends what changed, and only to browsers on that same map.
+ *  Each browser writes just its own node and asks the server to remove it
+ *  if the browser disconnects, so a stale preview can't linger. If Realtime
+ *  Database can't be reached (not set up, offline, or over its connection
+ *  limit), nothing is sent here and players simply see each stroke once it
+ *  is finished, through the saved map record. */
+var rtdb = null;
+var rtdbConnected = false;
+var liveSub = null; // { key, ref, cb, mine, armed, sentPoints }
+(function initLive(){
+  try {
+    if (!cloudEnabled || !firebase.database) return;
+    rtdb = firebase.database();
+    rtdb.ref('.info/connected').on('value', function(snap){
+      rtdbConnected = !!(snap && snap.val());
+      if (liveSub) liveSub.armed = false; // onDisconnect has to be set again after a reconnect
+    });
+  } catch(e){ rtdb = null; rtdbConnected = false; }
+})();
+
+function liveFromRtdb(val){
+  var out = { strokes: {}, agentDrags: {}, abilityDrags: {} };
+  Object.keys(val || {}).forEach(function(cid){
+    var n = val[cid] || {};
+    if (n.s){
+      var p = n.s.p;
+      var pts = Array.isArray(p) ? p : Object.keys(p || {}).sort(function(a,b){ return a-b; }).map(function(k){ return p[k]; });
+      out.strokes[cid] = { color: n.s.c, width: n.s.w, mode: n.s.m, points: pts.filter(Boolean) };
+    }
+    if (n.a) out.agentDrags[cid] = { agentId: n.a.id, x: n.a.x, y: n.a.y };
+    if (n.b) out.abilityDrags[cid] = { abilityId: n.b.id, x: n.b.x, y: n.b.y };
+  });
+  return out;
+}
+function syncLiveListener(){
+  var team = teams.find(function(t){ return t.id===selectedTeamId; });
+  var want = (rtdb && team && team.shareCode && selectedMapId) ? (team.shareCode + '/' + selectedMapId) : null;
+  if (liveSub && liveSub.key === want) return;
+  stopLiveListen();
+  if (!want) return;
+  var ref = rtdb.ref('live/' + want);
+  var sub = { key: want, ref: ref, mine: ref.child(CLIENT_ID), armed: false, sentPoints: 0 };
+  sub.cb = function(snap){
+    if (liveSub !== sub) return;
+    applyIncomingLive(liveFromRtdb(snap.val() || {}));
+  };
+  try { ref.on('value', sub.cb, function(){ /* no access or over the limit: finished strokes still sync */ }); } catch(e){}
+  liveSub = sub;
+}
+function stopLiveListen(){
+  if (!liveSub) return;
+  var sub = liveSub;
+  liveSub = null;
+  try { sub.ref.off('value', sub.cb); } catch(e){}
+  if (sub.armed && rtdbConnected){
+    try { sub.mine.remove().catch(function(){}); sub.mine.onDisconnect().cancel().catch(function(){}); } catch(e){}
+  }
+  clearLiveOverlay();
+}
+function liveTarget(){
+  if (!liveSub || !rtdbConnected) return null;
+  if (!liveSub.armed){
+    try { liveSub.mine.onDisconnect().remove().catch(function(){}); } catch(e){ return null; }
+    liveSub.armed = true;
+  }
+  return liveSub;
+}
+function livePoint(p){ return { x: Math.round(p[0]*10000)/10000, y: Math.round(p[1]*10000)/10000 }; }
+function pushLiveStroke(strokeOrNull){
+  var t = liveTarget();
+  if (!t) return;
+  if (!strokeOrNull){
+    if (t.sentPoints){ t.mine.child('s').remove().catch(function(){}); }
+    t.sentPoints = 0;
+    return;
+  }
+  var pts = strokeOrNull.points || [];
+  if (!t.sentPoints || pts.length < t.sentPoints){
+    var all = {};
+    pts.forEach(function(p, i){ all[i] = livePoint(p); });
+    t.mine.child('s').set({ c: strokeOrNull.color, w: strokeOrNull.width, m: strokeOrNull.mode || null, p: all }).catch(function(){});
+  } else if (pts.length > t.sentPoints){
+    var add = {};
+    for (var i = t.sentPoints; i < pts.length; i++) add[i] = livePoint(pts[i]);
+    t.mine.child('s/p').update(add).catch(function(){});
+  }
+  t.sentPoints = pts.length;
+}
+function pushLiveAgentDrag(agentId, posOrNull){
+  var t = liveTarget();
+  if (!t) return;
+  t.mine.child('a').set(posOrNull ? { id: agentId, x: Math.round(posOrNull.x*10000)/10000, y: Math.round(posOrNull.y*10000)/10000 } : null).catch(function(){});
+}
+function pushLiveAbilityDrag(abilityId, posOrNull){
+  var t = liveTarget();
+  if (!t) return;
+  t.mine.child('b').set(posOrNull ? { id: abilityId, x: Math.round(posOrNull.x*10000)/10000, y: Math.round(posOrNull.y*10000)/10000 } : null).catch(function(){});
+}
+
+function shareTeam(teamId, onDone){
+  if (isTeamLocked(teamId)){ onDone && onDone(null, 'This team is locked on Free.'); return; }
+  if (!hasPlan('team')){ onDone && onDone(null, 'Sharing with players is part of the Team plan.'); return; }
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!team || !cloudEnabled) { onDone && onDone(null, 'Sharing isn’t set up yet.'); return; }
+  var code = genShareCode();
+  var rawMaps = backend.getTeamMapsSnapshot(teamId);
+  sharedHeaderRef(code).set({
+    name: team.name,
+    v: 2,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+  }).then(function(){
+    return Promise.all(Object.keys(rawMaps).map(function(mapId){
+      return sharedMapsRef(code).doc(mapId).set(cloneMapForCloud(rawMaps[mapId]));
+    }));
+  }).then(function(){
+    return backend.setShareCode(teamId, code);
+  }).then(function(){
+    startCloudSync(teamId, code);
+    syncLiveListener();
+    onDone && onDone(code, null);
+  }).catch(function(err){
+    console.warn('share failed', err);
+    onDone && onDone(null, 'Couldn’t create the share link. Check your connection and try again.');
+  });
+}
+
+function stopSharingTeam(teamId, onDone){
+  var team = teams.find(function(t){ return t.id===teamId; });
+  if (!team || !team.shareCode){ onDone && onDone(); return; }
+  var code = team.shareCode;
+  stopCloudSync(teamId);
+  if (selectedTeamId === teamId) stopLiveListen();
+  backend.setShareCode(teamId, null).then(function(){
+    if (cloudEnabled){
+      sharedMapsRef(code).get().then(function(qs){
+        return Promise.all(qs.docs.map(function(d){ return d.ref.delete(); }));
+      }).then(function(){ return sharedHeaderRef(code).delete(); }).catch(function(){});
+    }
+    onDone && onDone();
+  });
+}
+
+function tryJoinFromUrl(){
+  var params = new URLSearchParams(location.search);
+  var code = (params.get('join') || '').trim().toUpperCase();
+  if (!code) return;
+  history.replaceState(null, '', location.pathname);
+  if (!cloudEnabled){
+    showModal({ title:'Sharing isn’t set up', body:'This copy of the app doesn’t have sharing configured yet. Ask whoever sent you this link to finish setting it up.', confirmLabel:'OK', onConfirm:function(){} });
+    return;
+  }
+  var existing = teams.find(function(t){ return t.shareCode === code; });
+  if (existing){ selectTeam(existing.id); return; }
+  sharedHeaderRef(code).get().then(function(snap){
+    if (!snap.exists){
+      showModal({ title:'Link not valid', body:'This share link doesn’t match a shared strat book — it may have been revoked. Ask for a fresh link.', confirmLabel:'OK', onConfirm:function(){} });
+      return;
+    }
+    var data = snap.data() || {};
+    var oldMaps = (data.maps && typeof data.maps === 'object') ? data.maps : null;
+    var mapsPromise = sharedMapsRef(code).get().then(function(qs){
+      var out = {};
+      qs.docs.forEach(function(d){ out[d.id] = d.data(); });
+      // Old layout: anything newer in the header than in the records wins.
+      if (oldMaps) Object.keys(oldMaps).forEach(function(id){
+        if (oldMaps[id] && (!out[id] || (out[id].updatedAt || 0) < (oldMaps[id].updatedAt || 0))) out[id] = oldMaps[id];
+      });
+      return out;
+    });
+    return mapsPromise.then(function(incomingMaps){
+      var normalizedMaps = {};
+      Object.keys(incomingMaps).forEach(function(mapId){
+        if (MAPS.some(function(m){ return m.id === mapId; })) normalizedMaps[mapId] = cloneMapFromCloud(incomingMaps[mapId]);
+      });
+      return backend.addTeamWithData(data.name || 'Shared Team', code, normalizedMaps).then(function(id){
+        if (oldMaps) migrateSharedBook(code);
+        startCloudSync(id, code);
+        selectTeam(id);
+      });
+    });
+  }).catch(function(){
+    showModal({ title:'Couldn’t open that link', body:'Something went wrong reaching the shared strat book. Check your connection and try again.', confirmLabel:'OK', onConfirm:function(){} });
+  });
+}
+
 function applyIncomingLive(liveForMap){
   var strokesByClient = liveForMap.strokes || {};
   var agentsByClient = liveForMap.agentDrags || {};
@@ -3253,104 +3464,6 @@ function clearLiveOverlay(){
   liveIncomingAgentGhosts = [];
   liveIncomingAbilityGhosts = [];
   refreshAllLiveDrawing();
-}
-function liveTeamRef(){
-  var team = teams.find(function(t){ return t.id===selectedTeamId; });
-  if (!cloudEnabled || !team || !team.shareCode || !selectedMapId) return null;
-  return { ref: db.collection('sharedTeams').doc(team.shareCode), mapId: selectedMapId };
-}
-function pushLiveStroke(strokeOrNull){
-  var t = liveTeamRef();
-  if (!t) return;
-  var patch = { live: {} };
-  patch.live[t.mapId] = { strokes: {} };
-  patch.live[t.mapId].strokes[CLIENT_ID] = strokeOrNull ? {
-    color: strokeOrNull.color, width: strokeOrNull.width, mode: strokeOrNull.mode,
-    points: pointsToCloud(strokeOrNull.points)
-  } : null;
-  t.ref.set(patch, {merge:true}).catch(function(){});
-}
-function pushLiveAgentDrag(agentId, posOrNull){
-  var t = liveTeamRef();
-  if (!t) return;
-  var patch = { live: {} };
-  patch.live[t.mapId] = { agentDrags: {} };
-  patch.live[t.mapId].agentDrags[CLIENT_ID] = posOrNull ? { agentId: agentId, x: posOrNull.x, y: posOrNull.y } : null;
-  t.ref.set(patch, {merge:true}).catch(function(){});
-}
-function pushLiveAbilityDrag(abilityId, posOrNull){
-  var t = liveTeamRef();
-  if (!t) return;
-  var patch = { live: {} };
-  patch.live[t.mapId] = { abilityDrags: {} };
-  patch.live[t.mapId].abilityDrags[CLIENT_ID] = posOrNull ? { abilityId: abilityId, x: posOrNull.x, y: posOrNull.y } : null;
-  t.ref.set(patch, {merge:true}).catch(function(){});
-}
-
-function shareTeam(teamId, onDone){
-  if (isTeamLocked(teamId)){ onDone && onDone(null, 'This team is locked on Free.'); return; }
-  if (!hasPlan('team')){ onDone && onDone(null, 'Sharing with players is part of the Team plan.'); return; }
-  var team = teams.find(function(t){ return t.id===teamId; });
-  if (!team || !cloudEnabled) { onDone && onDone(null, 'Sharing isn’t set up yet.'); return; }
-  var code = genShareCode();
-  var rawMaps = backend.getTeamMapsSnapshot(teamId);
-  var cloudMaps = {};
-  Object.keys(rawMaps).forEach(function(mapId){ cloudMaps[mapId] = cloneMapForCloud(rawMaps[mapId]); });
-  db.collection('sharedTeams').doc(code).set({
-    name: team.name,
-    maps: cloudMaps,
-    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  }).then(function(){
-    return backend.setShareCode(teamId, code);
-  }).then(function(){
-    startCloudSync(teamId, code);
-    onDone && onDone(code, null);
-  }).catch(function(err){
-    console.warn('share failed', err);
-    onDone && onDone(null, 'Couldn’t create the share link. Check your connection and try again.');
-  });
-}
-
-function stopSharingTeam(teamId, onDone){
-  var team = teams.find(function(t){ return t.id===teamId; });
-  if (!team || !team.shareCode){ onDone && onDone(); return; }
-  var code = team.shareCode;
-  stopCloudSync(teamId);
-  if (selectedTeamId === teamId) clearLiveOverlay();
-  backend.setShareCode(teamId, null).then(function(){
-    if (cloudEnabled) db.collection('sharedTeams').doc(code).delete().catch(function(){});
-    onDone && onDone();
-  });
-}
-
-function tryJoinFromUrl(){
-  var params = new URLSearchParams(location.search);
-  var code = (params.get('join') || '').trim().toUpperCase();
-  if (!code) return;
-  history.replaceState(null, '', location.pathname);
-  if (!cloudEnabled){
-    showModal({ title:'Sharing isn’t set up', body:'This copy of the app doesn’t have sharing configured yet. Ask whoever sent you this link to finish setting it up.', confirmLabel:'OK', onConfirm:function(){} });
-    return;
-  }
-  var existing = teams.find(function(t){ return t.shareCode === code; });
-  if (existing){ selectTeam(existing.id); return; }
-  db.collection('sharedTeams').doc(code).get().then(function(snap){
-    if (!snap.exists){
-      showModal({ title:'Link not valid', body:'This share link doesn’t match a shared strat book — it may have been revoked. Ask for a fresh link.', confirmLabel:'OK', onConfirm:function(){} });
-      return;
-    }
-    var data = snap.data() || {};
-    var incomingMaps = data.maps || {};
-    var normalizedMaps = {};
-    Object.keys(incomingMaps).forEach(function(mapId){ normalizedMaps[mapId] = cloneMapFromCloud(incomingMaps[mapId]); });
-    backend.addTeamWithData(data.name || 'Shared Team', code, normalizedMaps).then(function(id){
-      startCloudSync(id, code);
-      selectTeam(id);
-    });
-  }).catch(function(){
-    showModal({ title:'Couldn’t open that link', body:'Something went wrong reaching the shared strat book. Check your connection and try again.', confirmLabel:'OK', onConfirm:function(){} });
-  });
 }
 
 /* ---------------- plans & license ---------------- */
@@ -4630,6 +4743,7 @@ function selectMap(mapId){
     mapData = fresh;
     renderMapDetail();
   });
+  syncLiveListener();
 }
 
 function backToTeamGrid(){
@@ -4646,7 +4760,7 @@ function backToTeamGrid(){
 
 function unsubscribeMapDetail(){
   if (mapDetailSub){ mapDetailSub(); mapDetailSub = null; }
-  clearLiveOverlay();
+  stopLiveListen();
 }
 
 function openAddTeam(){
