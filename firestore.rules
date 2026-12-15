@@ -1,17 +1,22 @@
+// Proposed Firestore rules for Anti-Strat Vault. NOT deployed.
+// Paste into Firebase console > Firestore > Rules only after checking the
+// sharedTeams block against the rules that are live now: publishing replaces
+// every rule at once.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // A shared strat book: anyone with the share code can read and edit it.
+
+    // Shared strat books (?join=CODE). Kept open, as the app expects today:
+    // anyone with a share code can read and edit that book.
     match /sharedTeams/{code} {
       allow read, write: if true;
-      // One record per map, same access as the book itself.
-      match /maps/{mapId} {
-        allow read, write: if mapId.matches('^[a-z]{2,20}$');
-      }
     }
+
+    // License device seats. The doc id is a SHA-256 hash of the license key,
+    // so only someone who has the key can find its seats.
     match /licenseSeats/{keyHash} {
       allow get: if keyHash.matches('^[0-9a-f]{64}$');
-      allow list, delete: if false;
+      allow list, delete: if false;   // no browsing other keys' seats
       allow create, update: if keyHash.matches('^[0-9a-f]{64}$')
         && request.resource.data.keys().hasOnly(['seats', 'updatedAt'])
         && request.resource.data.seats is map

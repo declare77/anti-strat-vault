@@ -13,7 +13,6 @@ window.__FIREBASE_CONFIG__ = {
   apiKey: "AIzaSyCfURN-xDE0vCxrUvOtdfhzLhzTtifoHbE",
   authDomain: "anti-strat-vault.firebaseapp.com",
   projectId: "anti-strat-vault",
-  databaseURL: "https://anti-strat-vault-default-rtdb.firebaseio.com",
   storageBucket: "anti-strat-vault.firebasestorage.app",
   messagingSenderId: "226160957141",
   appId: "1:226160957141:web:0ec3dc57928a734067745c"
