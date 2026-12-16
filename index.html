@@ -1653,6 +1653,9 @@ function refreshAllAgentViews(){
 // the user and nothing is persisted: a reload starts a fresh history.
 var MAP_UNDO_LIMIT = 200;
 var mapUndoStacks = {};
+// Steps undone in this browser that Redo can put back. Any new change to the
+// map empties it, as in any editor.
+var mapRedoStacks = {};
 function mapUndoKey(){
   return (selectedTeamId && selectedMapId) ? selectedTeamId + '|' + selectedMapId : null;
 }
@@ -1682,6 +1685,7 @@ function recordMapChange(op){
   var stack = mapUndoStacks[k] || (mapUndoStacks[k] = []);
   stack.push(op);
   if (stack.length > MAP_UNDO_LIMIT) stack.shift();
+  delete mapRedoStacks[k];
 }
 function recordMapAdd(list, id){ recordMapChange({type:'add', list:list, id:id}); }
 function recordMapRemove(list, item, index){ recordMapChange({type:'remove', list:list, item:cloneOverlayItem(item), index:index}); }
@@ -1700,7 +1704,9 @@ function undoMapStep(op){
   if (op.type === 'add'){
     list = overlayList(op.list); i = overlayIndexById(list, op.id);
     if (i < 0) return false;
-    list.splice(i, 1);
+    // Keep what was taken out, so Redo can put it back.
+    op.redoItem = cloneOverlayItem(list.splice(i, 1)[0]);
+    op.redoIndex = i;
     return true;
   }
   if (op.type === 'remove'){
@@ -1728,7 +1734,51 @@ function undoMapStep(op){
       var back = (op.before[name] || []).filter(function(it){
         return !(it && it.id) || overlayIndexById(cur, it.id) < 0;
       }).map(cloneOverlayItem);
+      op.restored = op.restored || {};
+      op.restored[name] = back.map(function(it){ return it.id; }).filter(Boolean);
       if (back.length){ setOverlayList(name, back.concat(cur)); any = true; }
+    });
+    return any;
+  }
+  return false;
+}
+/** Applies again a step that undoMapStep reverted. Returns true if the map changed.
+ *  Like undo, it skips a step whose item another player has since changed. */
+function redoMapStep(op){
+  var list, i;
+  if (op.type === 'add'){
+    if (!op.redoItem) return false;
+    list = overlayList(op.list);
+    if (op.redoItem.id && overlayIndexById(list, op.redoItem.id) > -1) return false;
+    list.splice(Math.min(op.redoIndex || 0, list.length), 0, cloneOverlayItem(op.redoItem));
+    return true;
+  }
+  if (op.type === 'remove'){
+    list = overlayList(op.list); i = overlayIndexById(list, op.item.id);
+    if (i < 0) return false;
+    op.item = cloneOverlayItem(list[i]);
+    op.index = i;
+    list.splice(i, 1);
+    return true;
+  }
+  if (op.type === 'move'){
+    list = overlayList(op.list); i = overlayIndexById(list, op.id);
+    if (i < 0) return false;
+    var rec = list[i], changed = false;
+    if (Object.keys(op.before).some(function(f){ return rec[f] !== op.before[f]; })) return false;
+    Object.keys(op.after).forEach(function(f){
+      if (rec[f] !== op.after[f]){ rec[f] = op.after[f]; changed = true; }
+    });
+    return changed;
+  }
+  if (op.type === 'clear'){
+    var any = false;
+    ['strokes','agents','abilities','lines'].forEach(function(name){
+      var ids = (op.restored && op.restored[name]) || [];
+      if (!ids.length) return;
+      var cur = overlayList(name);
+      var kept = cur.filter(function(it){ return !(it && it.id && ids.indexOf(it.id) > -1); });
+      if (kept.length !== cur.length){ setOverlayList(name, kept); any = true; }
     });
     return any;
   }
@@ -1783,7 +1833,27 @@ function undoLastMapChange(){
   var stack = k && mapUndoStacks[k];
   if (!stack || !mapData) return false;
   while (stack.length){
-    if (undoMapStep(stack.pop())) return true;
+    var op = stack.pop();
+    if (undoMapStep(op)){
+      (mapRedoStacks[k] || (mapRedoStacks[k] = [])).push(op);
+      return true;
+    }
+  }
+  return false;
+}
+/** Puts back the most recently undone step that still applies. Returns true if the map changed. */
+function redoLastMapChange(){
+  var k = mapUndoKey();
+  var stack = k && mapRedoStacks[k];
+  if (!stack || !mapData) return false;
+  while (stack.length){
+    var op = stack.pop();
+    if (redoMapStep(op)){
+      var undoStack = mapUndoStacks[k] || (mapUndoStacks[k] = []);
+      undoStack.push(op);
+      if (undoStack.length > MAP_UNDO_LIMIT) undoStack.shift();
+      return true;
+    }
   }
   return false;
 }
@@ -2010,6 +2080,7 @@ var ICON_ERASER = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><
 // A plain hooked arrow pointing back, with no map square, so it can't be
 // mistaken for the rotate buttons.
 var ICON_UNDO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M9 14L4 9l5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var ICON_REDO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M15 14l5-5-5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var ICON_CLEAR = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6.5 4V2.5h3V4M4.5 4l.7 9.5h5.6L11.5 4" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
 // A filled map square with a quarter-turn arrow over its corner: turn the
 // map a quarter turn. Filled so it reads as the map, not as an arrow.
@@ -2035,6 +2106,7 @@ function buildDrawToolbarHTML(){
       '<button class="draw-tool-btn" data-tool="rotate-cw" title="Rotate map clockwise" aria-label="Rotate map clockwise">' + ICON_ROTATE_CW + '</button>' +
       '<span class="draw-divider draw-divider-push" aria-hidden="true"></span>' +
       '<button class="draw-tool-btn" data-tool="undo" title="Undo last change" aria-label="Undo last change">' + ICON_UNDO + '</button>' +
+      '<button class="draw-tool-btn" data-tool="redo" title="Redo" aria-label="Redo last undone change">' + ICON_REDO + '</button>' +
       '<button class="draw-tool-btn" data-tool="clear" title="Clear drawing" aria-label="Clear all drawing">' + ICON_CLEAR + '</button>' +
     '</div>';
 }
@@ -2326,6 +2398,12 @@ function setupDrawing(root){
     if (!undoLastMapChange()) return;
     commitDrawChange();
     refreshAllLiveDrawing(); // repaint every open view's canvas (panel and expanded)
+    refreshAllAgentViews();
+  });
+  toolbar.querySelector('[data-tool="redo"]').addEventListener('click', function(){
+    if (!redoLastMapChange()) return;
+    commitDrawChange();
+    refreshAllLiveDrawing();
     refreshAllAgentViews();
   });
   toolbar.querySelector('[data-tool="clear"]').addEventListener('click', function(){
@@ -5322,7 +5400,7 @@ function setupBackup(){
         onConfirm: function(){
           selectTeam(null);
           var count = backend.importSnapshot(payload);
-          mapUndoStacks = {}; // the old steps refer to data that was just replaced
+          mapUndoStacks = {}; mapRedoStacks = {}; // the old steps refer to data that was just replaced
           setStatus('Imported ' + count + ' team' + (count===1?'':'s') + '.', 'ok');
         }
       });
