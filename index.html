@@ -1476,6 +1476,14 @@ body{font-size:15px;}
   .side-tab{padding:10px 18px; font-size:14px;}
   .agent-chip{width:40px; height:40px;}
 }
+
+/* With redo added, the map panel's toolbar needs a little less room per item
+   so Clear stays on the same row on a normal laptop or desktop screen. */
+.minimap-panel > .draw-toolbar{gap:6px;}
+.minimap-panel > .draw-toolbar .draw-colors{gap:6px;}
+.minimap-panel > .draw-toolbar .draw-swatch{width:26px; height:26px;}
+.minimap-panel > .draw-toolbar .draw-thickness{flex:1 1 70px; min-width:56px; gap:6px;}
+.minimap-panel > .draw-toolbar .draw-width-readout{width:30px;}
 </style>
 <script>
 (function(){
