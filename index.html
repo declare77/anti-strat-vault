@@ -1398,10 +1398,8 @@ body{font-size:15px;}
 .agent-tray-list{gap:8px; padding:10px; border-radius:8px; background:rgba(0,0,0,.25); border-color:#1E3142; max-height:none;}
 .agent-chip{width:48px; height:48px; border-radius:8px; border-width:2px;}
 .agent-chip:hover{border-color:var(--accent); transform:translateY(-2px);}
-@media (pointer:fine){
-  /* one scrolling strip of agents (wheel scrolls it sideways, see JS) */
-  .minimap-panel .agent-tray-list{flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin;}
-}
+/* every agent visible: wrap into as many rows as needed, never scroll */
+.minimap-panel .agent-tray-list{flex-wrap:wrap; overflow:visible; max-height:none;}
 .agent-chip-abilities-toggle{width:18px; height:18px;}
 .ability-hud-item{width:42px; height:42px;}
 
@@ -5357,16 +5355,6 @@ function setupTheme(){
 }
 
 /* ---------------- boot ---------------- */
-
-// The agent strip under the map is one sideways-scrolling row on mouse
-// devices; let an ordinary scroll wheel move it sideways.
-document.addEventListener('wheel', function(e){
-  var list = e.target.closest && e.target.closest('.minimap-panel .agent-tray-list');
-  if (!list || list.scrollWidth <= list.clientWidth) return;
-  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-  list.scrollLeft += e.deltaY;
-  e.preventDefault();
-}, {passive:false});
 
 function boot(){
   if (!hostAllowed()){ showHostBlocked(); return; }
