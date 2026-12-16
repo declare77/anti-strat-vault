@@ -1399,6 +1399,8 @@ body{font-size:15px;}
 .agent-tray-list{gap:8px; padding:10px; border-radius:8px; background:rgba(0,0,0,.25); border-color:#1E3142; max-height:none;}
 .agent-chip{width:48px; height:48px; border-radius:8px; border-width:2px;}
 .agent-chip:hover{border-color:var(--accent); transform:translateY(-2px);}
+/* hover border follows the Attack / Defense pick */
+.agent-tray.side-defense .agent-chip:hover{border-color:var(--defense);}
 /* every agent visible: wrap into as many rows as needed, never scroll */
 .minimap-panel .agent-tray-list{flex-wrap:wrap; overflow:visible; max-height:none;}
 .agent-chip-abilities-toggle{width:18px; height:18px;}
@@ -2046,7 +2048,7 @@ function buildAgentTrayHTML(){
     '</div>';
   }).join('');
   return '' +
-    '<div class="agent-tray">' +
+    '<div class="agent-tray' + (selectedAgentSide==='defense' ? ' side-defense' : '') + '">' +
       '<div class="agent-tray-head">' +
         '<div class="agent-tray-label">DRAG AGENTS ONTO THE MAP</div>' +
         '<div class="agent-side-toggle" role="group" aria-label="New marker color">' +
@@ -3027,6 +3029,7 @@ function setupDrawing(root){
     Array.prototype.forEach.call(tray.querySelectorAll('.agent-side-btn'), function(btn){
       btn.addEventListener('click', function(){
         selectedAgentSide = btn.getAttribute('data-agentside');
+        tray.classList.toggle('side-defense', selectedAgentSide === 'defense');
         Array.prototype.forEach.call(tray.querySelectorAll('.agent-side-btn'), function(b){
           b.classList.toggle('active', b === btn);
         });
