@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219e";
-import { ARENA } from "./sample.js?v=20261219e";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219f";
+import { ARENA } from "./sample.js?v=20261219f";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -239,7 +239,7 @@ export function makeRenderer(canvas) {
           ctx.strokeStyle = col + "99"; ctx.lineWidth = 0.0025 * S; ctx.setLineDash([0.008 * S, 0.006 * S]);
           ctx.beginPath(); ctx.arc(x, y, unit(p.x, p.y, art.reveal), 0, 7); ctx.stroke(); ctx.setLineDash([]);
         }
-        const r = Math.max(unit(p.x, p.y, art.r), art.eye ? 0.013 * S : 0.006 * S);
+        const r = Math.max(unit(p.x, p.y, art.r), art.eye ? 0.0081 * S : 0.006 * S);
         if (artImg) {
           ctx.globalAlpha = art.eye ? 1 : 0.88; ctx.drawImage(artImg, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
           if (!art.eye) { ctx.strokeStyle = col; ctx.lineWidth = 0.0025 * S; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); }
@@ -306,7 +306,8 @@ export function makeRenderer(canvas) {
       // Icon in a small team-coloured disc.
       const ic = view.icons?.[ab.agent], ar = !ab.ult && ab.name && ic?.abil?.[sq(ab.name)];
       const src = ab.ult ? ic?.ult : ar?.src, alt = ab.ult ? ic?.ultAlt : ar?.alt;
-      const im = icon(src, alt), d = (pos.moving ? 0.015 : 0.013) * S;
+      // Ability badges are about three quarters of an agent marker (R = 0.0108 S), as on the in-game map.
+      const im = icon(src, alt), d = (pos.moving ? 0.0092 : 0.0081) * S;
       if (pos.moving && pos.yaw != null) { // which way a drone faces: a small pointer on its disc
         const P2 = (x2, y2) => px(pos.x + x2, pos.y + y2), a = pos.yaw * Math.PI / 180, L = 1;
         const [fx, fy] = P2(Math.cos(a) * L, Math.sin(a) * L), ang = Math.atan2(fy - y, fx - x);
