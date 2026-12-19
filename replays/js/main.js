@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP } from "./replay.js?v=20261219i";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219i";
-import { makeRenderer } from "./render.js?v=20261219i";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219i";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219i";
-import * as Lib from "./library.js?v=20261219i";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP } from "./replay.js?v=20261219k";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219k";
+import { makeRenderer } from "./render.js?v=20261219k";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219k";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219k";
+import * as Lib from "./library.js?v=20261219k";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -640,6 +640,7 @@ function momentSnapshot() {
       const a = (o.yaw + 90) * Math.PI / 180, h = st.r;
       addLine(UV(o.x - Math.cos(a) * h, o.y - Math.sin(a) * h), UV(o.x + Math.cos(a) * h, o.y + Math.sin(a) * h));
     }
+    if (st.kind === "viperwall") continue; // Viper's wall goes on the strat as its line only, no icon
     const letter = (o.folder.match(/^Ability_(\w)/) || [])[1] || (o.cls.match(/_([CQEX4])_/) || [])[1];
     const known = !ab.ult && ab.name && S.view.icons?.[ab.agent]?.abil?.[squash(ab.name)]?.key;
     const key = ab.ult ? "X" : known || (letter === "4" ? "C" : /^[CQE]$/.test(letter || "") ? letter : null);

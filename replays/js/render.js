@@ -1,9 +1,11 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219i";
-import { ARENA } from "./sample.js?v=20261219i";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219k";
+import { ARENA } from "./sample.js?v=20261219k";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
   let S = 800;
+  const FULL = { x0: 0, y0: 0, w: 1, h: 1 };
+  let shown = FULL; // the part of the minimap on screen (map fractions), see mapCrop
   // Ability icons drawn on the map, loaded once each.
   const imgs = new Map();
   const icon = (src, alt) => {
@@ -99,13 +101,18 @@ export function makeRenderer(canvas) {
     return true;
   }
 
+  // The canvas takes the largest rectangle with the shown part's shape that fits its panel.
+  // S stays the size of the whole minimap in canvas pixels, so every size given as a fraction
+  // of S (agents, icons, lines) scales with the map.
   function resize() {
-    const box = canvas.parentElement.getBoundingClientRect();
-    const css = Math.max(200, Math.floor(Math.min(box.width, box.height)));
+    const box = canvas.parentElement.getBoundingClientRect(), a = shown.w / shown.h;
+    let cw = box.width, ch = cw / a;
+    if (ch > box.height) { ch = box.height; cw = ch * a; }
+    cw = Math.max(200, Math.floor(cw)); ch = Math.max(200, Math.floor(ch));
     const dpr = window.devicePixelRatio || 1;
-    canvas.style.width = canvas.style.height = css + "px";
-    canvas.width = canvas.height = Math.floor(css * dpr);
-    S = canvas.width;
+    canvas.style.width = cw + "px"; canvas.style.height = ch + "px";
+    canvas.width = Math.floor(cw * dpr); canvas.height = Math.floor(ch * dpr);
+    S = canvas.width / shown.w;
   }
 
   // A copy of an image filled with one colour, kept per colour.
@@ -261,11 +268,7 @@ export function makeRenderer(canvas) {
         continue;
       }
       if (pass === 1 && art && !art.wall && !(placedHealth(p, time)?.max > 0)) continue; // the picture is the marker
-      if (pass === 1 && st.kind === "viperwall") {
-        // A small marker where she cast it, in the team colour.
-        const d = 0.006 * S; ctx.fillStyle = "#4fe885"; ctx.strokeStyle = col; ctx.lineWidth = 0.0025 * S;
-        ctx.beginPath(); ctx.arc(x, y, d, 0, 7); ctx.fill(); ctx.stroke(); continue;
-      }
+      if (pass === 1 && st.kind === "viperwall") continue; // the wall line is the whole marker
       if (pass === 1 && art?.wall) { // health bar only, under the wall's middle
         const hl = placedHealth(p, time);
         if (hl && hl.max > 0) {
@@ -402,28 +405,30 @@ export function makeRenderer(canvas) {
     }
   }
 
-  // The map drawn larger: the empty border round each minimap is cropped away, so the
-  // map and everything on it (agents, abilities, areas) scale up together.
+  // The map drawn as large as it can be: each minimap's empty border is cropped to the map's
+  // own outline (wide maps come out wider than tall), so the map and everything on it scale up.
   const crops = new Map();
   function mapCrop(name) {
     const k = sq(name); if (crops.has(k)) return crops.get(k);
-    const walk = floorMask(name); if (!walk) return null; // not loaded yet: draw uncropped this frame
+    const walk = floorMask(name); if (!walk) return null; // not loaded yet: show it whole this frame
     let x0 = MW, y0 = MW, x1 = -1, y1 = -1;
     for (let y = 0; y < MW; y++) for (let x = 0; x < MW; x++) if (walk[y * MW + x]) {
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     let c = null;
-    if (x1 > x0) {
-      const side = Math.min(1, Math.max(x1 - x0, y1 - y0) / MW * 1.05), cx = (x0 + x1) / 2 / MW, cy = (y0 + y1) / 2 / MW;
-      c = { side, x0: Math.max(0, Math.min(1 - side, cx - side / 2)), y0: Math.max(0, Math.min(1 - side, cy - side / 2)) };
+    if (x1 > x0 && y1 > y0) {
+      const pad = Math.max(x1 - x0, y1 - y0) * 0.03;
+      const a = Math.max(0, x0 - pad) / MW, b = Math.max(0, y0 - pad) / MW;
+      c = { x0: a, y0: b, w: Math.min(1, (x1 + 1 + pad) / MW) - a, h: Math.min(1, (y1 + 1 + pad) / MW) - b };
     }
     crops.set(k, c); return c;
   }
   function draw(replay, view, time, opts) {
-    const crop = view.toUV && replay.source !== "sample" ? mapCrop(replay.map?.name) : null;
+    const crop = (view.toUV && replay.source !== "sample" && mapCrop(replay.map?.name)) || FULL;
+    if (crop !== shown) { shown = crop; resize(); }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#0f1419"; ctx.fillRect(0, 0, S, S);
-    if (crop) { const k = 1 / crop.side; ctx.setTransform(k, 0, 0, k, -crop.x0 * S * k, -crop.y0 * S * k); }
+    ctx.fillStyle = "#0f1419"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, -crop.x0 * S, -crop.y0 * S);
     try { drawScene(replay, view, time, opts); } finally { ctx.setTransform(1, 0, 0, 1, 0, 0); }
   }
 

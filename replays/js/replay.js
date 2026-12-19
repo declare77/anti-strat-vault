@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219i";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219k";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -407,7 +407,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219i` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219k` } : null);
 }
 // Sage's wall comes as one object per segment: the segments laid together, in order along the wall.
 export function wallGroup(replay, p) {
@@ -421,6 +421,31 @@ export function wallGroup(replay, p) {
   } else p._grp = { n: 1, dir: null };
   return p._grp;
 }
+// When a placed object was destroyed: the first time the replay reports its health at 0 after
+// it had some (each of Sage's four wall segments, a camera, a turret). The object can linger in
+// the replay after that, so it's taken off the map then, not when the replay closes it.
+export function brokenAt(p) {
+  if (p._brk !== undefined) return p._brk;
+  let had = false, t = Infinity;
+  for (const [ts, v] of p.life || []) { if (v > 0) had = true; else if (had) { t = ts; break; } }
+  return (p._brk = t);
+}
+// Viper's wall brings along a small object of her own where it starts, which reads as one of
+// her other abilities (it showed as a Snake Bite). Anything of Viper's that appears within a
+// second and a half of her wall and within 4 m of where the wall starts is that, so it's hidden.
+export function wallSidekick(replay, p) {
+  if (p._side !== undefined) return p._side;
+  let side = false;
+  if (p.code === "Pandemic" && !/SmokeScreen/.test(p.cls)) {
+    for (const w of replay.placed || []) {
+      if (w.code !== "Pandemic" || !/SmokeScreen/.test(w.cls) || (p.by && w.by && w.by !== p.by)) continue;
+      if (Math.abs(w.t0 - p.t0) > 1.5) continue;
+      const s0 = w.pts?.[0] ? [w.pts[0][1], w.pts[0][2]] : [w.x, w.y];
+      if (Math.hypot(p.x - s0[0], p.y - s0[1]) < 400 || Math.hypot(p.x - w.x, p.y - w.y) < 400) { side = true; break; }
+    }
+  }
+  return (p._side = side);
+}
 // What's on the ground at `time` in this round: started this round, not yet gone.
 export function placedAt(replay, round, time) {
   const out = [];
@@ -430,7 +455,8 @@ export function placedAt(replay, round, time) {
     if (p.x === 0 && p.y === 0) continue; // invisible controllers parked at the origin (Hush's ult)
     // A pawn with no recorded path (an older saved JSON) would sit frozen where it spawned.
     if (/^Pawn_/.test(p.cls) && !p.path) continue;
-    const end = p.t1 ?? round.end;
+    if (wallSidekick(replay, p)) continue;
+    const end = Math.min(p.t1 ?? round.end, brokenAt(p));
     if (time <= Math.min(end, round.end)) out.push(p);
   }
   return out;

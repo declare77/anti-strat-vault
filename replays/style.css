@@ -347,3 +347,9 @@ body:not(.empty) .actions{margin-left:auto}
 @media (max-width:820px){.layout{grid-template-columns:1fr 1fr}}
 @media (min-width:821px){.controls{height:78px;padding:6px 18px 6px;gap:4px}}
 @media (max-width:820px){.vaultbtn{display:none!important}}
+/* The map panel takes all the width between the card columns, which sit at the screen edges;
+   the map inside is as large as its shape allows. */
+.layout{grid-template-columns:minmax(200px,360px) minmax(0,1fr) minmax(200px,360px);justify-content:stretch;padding:8px;gap:8px}
+@media (max-width:1250px){.layout{grid-template-columns:minmax(190px,280px) minmax(0,1fr) minmax(190px,280px)}}
+@media (max-width:820px){.layout{grid-template-columns:1fr 1fr}}
+#map{aspect-ratio:auto}
