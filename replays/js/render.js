@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219f";
-import { ARENA } from "./sample.js?v=20261219f";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219g";
+import { ARENA } from "./sample.js?v=20261219g";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -342,38 +342,48 @@ export function makeRenderer(canvas) {
         ctx.beginPath(); ctx.arc(x, y, (0.015 + age * 0.04) * S, 0, 7); ctx.stroke(); }
     }
 
-    // Players
+    // Players, in two layers like the in-game map: every agent's trail, vision cone, dark disc,
+    // team ring and facing tick first, then every portrait on top, so a neighbour's ring
+    // never covers a portrait where agents stand close together.
+    const alive = [];
     for (const p of replay.players) {
       if (isDead(replay, p.id, round, time)) continue;
       const st = stateAt(replay, p.id, time);
       if (!st) continue;
       const [x, y] = px(st.x, st.y), c = COL[p.team], R = 0.0108 * S;
+      // yaw is in the same space as x/y; for game coords convert by projecting a step.
+      let ang = st.yaw * Math.PI / 180;
+      if (view.toUV) { const [a, b] = px(st.x + Math.cos(ang) * 100, st.y + Math.sin(ang) * 100); ang = Math.atan2(b - y, a - x); }
+      alive.push({ p, x, y, c, R, ang });
 
       if (opts.trails) {
         const tr = trail(replay, p.id, time, 4);
         ctx.strokeStyle = c + "55"; ctx.lineWidth = 0.004 * S; ctx.beginPath();
         tr.forEach((s, i) => { const [a, b] = px(s.x, s.y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
       }
-      // yaw is in the same space as x/y; for game coords convert by projecting a step.
-      let ang = st.yaw * Math.PI / 180;
-      if (view.toUV) { const [a, b] = px(st.x + Math.cos(ang) * 100, st.y + Math.sin(ang) * 100); ang = Math.atan2(b - y, a - x); }
       if (opts.cones) {
         const g = ctx.createRadialGradient(x, y, R, x, y, 0.11 * S);
         g.addColorStop(0, c + "55"); g.addColorStop(1, c + "00");
         ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 0.11 * S, ang - 0.5, ang + 0.5); ctx.closePath(); ctx.fill();
       }
+    }
+    for (const { x, y, c, R, ang } of alive) {
       ctx.fillStyle = "#0f1419"; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+      ctx.strokeStyle = c; ctx.lineWidth = 0.004 * S; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
+      // facing tick
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * R, y + Math.sin(ang) * R);
+      ctx.lineTo(x + Math.cos(ang) * R * 1.6, y + Math.sin(ang) * R * 1.6); ctx.stroke();
+    }
+    for (const { p, x, y, R } of alive) {
       const icon = view.icons?.[p.agent];
       if (icon) { ctx.save(); ctx.beginPath(); ctx.arc(x, y, R * 0.9, 0, 7); ctx.clip();
         ctx.drawImage(icon.img, x - R, y - R, R * 2, R * 2); ctx.restore(); }
       else { ctx.fillStyle = "#fff"; ctx.font = `700 ${R * 0.9}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(p.agent.slice(0, 2), x, y + 1); }
-      ctx.strokeStyle = c; ctx.lineWidth = 0.004 * S; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
-      // facing tick
-      ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * R, y + Math.sin(ang) * R);
-      ctx.lineTo(x + Math.cos(ang) * R * 1.6, y + Math.sin(ang) * R * 1.6); ctx.stroke();
-      if (opts.names) { ctx.fillStyle = "#fff"; ctx.font = `600 ${0.016 * S}px system-ui`; ctx.textAlign = "center";
-        ctx.textBaseline = "top"; ctx.fillText(p.name, x, y + R * 1.3); }
+    }
+    if (opts.names) for (const { p, x, y, R } of alive) {
+      ctx.fillStyle = "#fff"; ctx.font = `600 ${0.016 * S}px system-ui`; ctx.textAlign = "center";
+      ctx.textBaseline = "top"; ctx.fillText(p.name, x, y + R * 1.3);
     }
 
     // Spike, on top of the players so it's never hidden by the planter
