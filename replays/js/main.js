@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219s";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219s";
-import { makeRenderer } from "./render.js?v=20261219s";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219s";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219s";
-import * as Lib from "./library.js?v=20261219s";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219u";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219u";
+import { makeRenderer } from "./render.js?v=20261219u";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219u";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219u";
+import * as Lib from "./library.js?v=20261219u";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -341,7 +341,11 @@ function updateUI() {
     c.querySelector(".st").textContent = killer;
     // Gun: the primary if they have one, else the sidearm.
     const gi = gun && S.guns?.[gun], gimg = c.querySelector(".gun img");
-    c.querySelector(".gn").textContent = gun ? (gi?.name || GUNS[gun] || gun.split("/").pop()) : "";
+    // The gun's picture says which gun it is; its name shows only when there's no picture
+    // (and as the picture's tooltip).
+    const gname = gun ? (gi?.name || GUNS[gun] || gun.split("/").pop()) : "";
+    c.querySelector(".gn").textContent = gi?.src ? "" : gname;
+    gimg.title = gimg.alt = gname;
     if (gi?.src) { if (gimg.getAttribute("src") !== gi.src) gimg.src = gi.src; gimg.hidden = false; } else gimg.hidden = true;
     // Ult points.
     const ultEl = c.querySelector(".ult");

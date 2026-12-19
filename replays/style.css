@@ -473,3 +473,5 @@ select{min-height:36px;font-size:13px}
 .card .ult{width:auto;padding:0 .4em}.card .ult svg{width:2.7em;height:2.7em}
 .card .info{padding:0 .5em}
 }
+/* Guns show as their picture only (no name), which fits on phone cards too. */
+@media (max-width:600px){.card .row3 .gun{display:flex}.card .gun img{height:1.15em;max-width:4.2em}}
