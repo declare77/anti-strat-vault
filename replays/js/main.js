@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219w";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219w";
-import { makeRenderer } from "./render.js?v=20261219w";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219w";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219w";
-import * as Lib from "./library.js?v=20261219w";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219x";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219x";
+import { makeRenderer } from "./render.js?v=20261219x";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219x";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219x";
+import * as Lib from "./library.js?v=20261219x";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -467,11 +467,12 @@ async function openFile(file) {
     return;
   }
   const info = await sniffVrf(file);
-  toast(`${info.message} Reading the replay…`, 0);
+  $("toast").hidden = true; // loading shows in the middle of the screen; no message at the bottom
+  if (info.newer) toast("This replay is from a newer patch than the parser knows, so some things may be missing.", 8000);
   busy(`Reading ${file.name}…`);
   try {
     const raw = await parseVrf(file, st => {
-      if (st.stage === "parsed") { toast(`Read in ${(st.ms / 1000).toFixed(1)} s. Building the minimap…`, 0); busy("Building the minimap…"); }
+      if (st.stage === "parsed") busy("Building the minimap…");
     });
     if (!raw.players.length) throw new Error("No player movement was found in this replay.");
     const names = await agentDisplayNames();
@@ -480,7 +481,6 @@ async function openFile(file) {
     }
     raw.fileName = file.name;
     await load(raw);
-    toast(`${file.name}: ${raw.rounds.length} rounds on ${S.replay.map.name}. Teams and sides are worked out from spawns and the spike, so check they look right.`, 8000);
   } catch (err) {
     toast(`Couldn't play ${file.name}: ${err.message}`, 0);
   } finally {

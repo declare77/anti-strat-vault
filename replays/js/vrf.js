@@ -38,23 +38,24 @@ export async function sniffVrf(file) {
   if (m >= 0) map = readAsciiRun(head, m);
 
   const ver = build && build.match(/release-(?:china-)?(\d+)\.(\d+)/);
-  let support = "";
+  let support = "", newer = false;
   if (ver) {
     const [a, b] = [+ver[1], +ver[2]];
     const ok = a < SUPPORTED_MAX[0] || (a === SUPPORTED_MAX[0] && b <= SUPPORTED_MAX[1]);
+    newer = !ok;
     support = ok ? " Parsers already support this patch." : " This patch is newer than the parsers support so far.";
   }
   const parts = [`${file.name}: ${mb} MB.`];
   parts.push(build ? `Game build ${build}.` : `No build string found in the first 4 MB (starts with ${magic}).`);
   if (map) parts.push(`Map ${map.split("/").pop()}.`);
   parts.push(support.trim());
-  return { build, map, size: file.size, magic, message: parts.filter(Boolean).join(" ") };
+  return { build, map, size: file.size, magic, newer, message: parts.filter(Boolean).join(" ") };
 }
 
 // Full parse in a Web Worker. onStage gets "meta" | "parsed" updates; resolves to replay v1.
 export function parseVrf(file, onStage = () => {}) {
   return new Promise(async (resolve, reject) => {
-    const w = new Worker(new URL("./vrf-worker.js?v=20261219w", import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./vrf-worker.js?v=20261219x", import.meta.url), { type: "module" });
     w.onerror = e => { w.terminate(); reject(new Error(e.message || "The parser couldn't start in this browser.")); };
     w.onmessage = ({ data }) => {
       if (data.stage === "done") { w.terminate(); resolve(data.replay); }
