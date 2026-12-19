@@ -1274,13 +1274,17 @@ svg{display:block;}
    map board, roomier notes column. Pure overrides of the rules above,
    so the original values stay readable for reference.
    ===================================================================== */
-:root{
+/* Dark theme only: as a bare :root rule these came after [data-theme="light"] and won,
+   leaving light mode with dark backgrounds under its dark text. */
+:root:not([data-theme="light"]){
   --bg:#0D1620;
   --bg-raised:#111D28;
   --bg-card:#172533;
   --bg-card-hover:#1D2E3E;
   --border:#22323F;
   --border-strong:#34495A;
+}
+:root{
   --board:#0B141D;
   --glow:0 0 0 1px rgba(255,70,85,.35), 0 8px 24px rgba(255,70,85,.12);
 }
