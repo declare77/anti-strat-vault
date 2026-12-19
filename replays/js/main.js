@@ -1,10 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt } from "./replay.js?v=20261219c";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219c";
-import { sampleMatch } from "./sample.js?v=20261219c";
-import { makeRenderer } from "./render.js?v=20261219c";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219c";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219c";
-import * as Lib from "./library.js?v=20261219c";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt } from "./replay.js?v=20261219d";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219d";
+import { makeRenderer } from "./render.js?v=20261219d";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219d";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219d";
+import * as Lib from "./library.js?v=20261219d";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -412,7 +411,6 @@ $("speed").onchange = e => { S.speed = +e.target.value; };
 $("optTrails").onchange = e => (opts.trails = e.target.checked);
 $("optNames").onchange = e => (opts.names = e.target.checked);
 $("optCones").onchange = e => (opts.cones = e.target.checked);
-// (The sample match opens from the start page.)
 
 // Click or drag anywhere on the timeline to seek; hover shows the round and time there.
 const tl = $("timeline"), tip = $("tlTip");
@@ -485,7 +483,6 @@ $("saveBtn").onclick = () => {
 };
 // Both file pickers (header and landing page); clear them so the same file can be reopened.
 for (const id of ["fileInput", "fileInput2"]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; openFile(f); };
-$("landingSample").onclick = () => load(sampleMatch());
 // Drop a file anywhere on the page: the landing drop zone, or the map once a replay is open.
 let dragDepth = 0;
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
@@ -498,7 +495,7 @@ window.addEventListener("drop", e => {
   openFile(e.dataTransfer.files[0]);
 });
 
-// Nothing loads until someone opens a replay (or asks for the sample) from the landing page.
+// Nothing loads until someone opens a replay from the landing page.
 // A card icon that fails to load tries its other copy once (the Vault's own file, then the icon CDN).
 document.addEventListener("error", e => {
   const el = e.target;
