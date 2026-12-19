@@ -503,3 +503,36 @@ overflow:hidden;gap:8px;padding:8px}
 .card .bar{display:block}
 .card .ult .un{display:block}
 }
+
+/* Side cards on unfolded foldables and upright tablets, laid out to show everything:
+   name and K/D; a full-width HP bar with HP and shield; gun and credits; ability pips with
+   the ult orb tucked into the corner. Cards are as tall as what's in them (never clipped);
+   the column scrolls if a screen is too short for all five. */
+@media (min-width:701px) and (max-width:900px), (min-width:701px) and (orientation:portrait) and (max-width:1100px){
+.card{flex:1 0 auto;min-height:0;max-height:none;font-size:12px}
+.card .por{width:3.1em}
+.card .info{justify-content:center;gap:.32em;padding:.45em .6em .5em}
+.card .info:has(.abil:not([hidden])){gap:.32em;padding:.45em .6em .5em}
+.card .nm{font-size:1.1em}
+.card .kd{font-size:1.05em}
+.card .hpline{display:flex;gap:.45em}
+.card .bar{display:block;flex:1 1 auto;min-width:2em;height:.45em}
+.card .hp{font-size:1.05em;min-width:1.9em}
+.card .row3{display:flex;font-size:.95em}
+.card .row3 .st{display:none}
+.card .abil:not([hidden]){display:flex;padding-right:2.8em}
+.cards.right .card .abil:not([hidden]){padding-right:0;padding-left:2.8em}
+.card .abil{gap:.6em;min-height:1.75em}
+.card .ab .ic{width:1.3em;height:1.3em}
+.card .ult{position:absolute;right:.45em;bottom:.4em;padding:0;width:auto;height:auto;z-index:2}
+.cards.right .card .ult{right:auto;left:.45em}
+.card .ult svg{width:2.3em;height:2.3em}
+.card .ult .un{display:none}
+}
+@media (min-width:701px) and (max-width:900px), (min-width:701px) and (orientation:portrait) and (max-width:1100px){
+.cards{gap:5px}
+.card{font-size:11.5px}
+.card .info,.card .info:has(.abil:not([hidden])){gap:.22em;padding:.36em .55em .4em}
+.card .ab .ic{width:1.22em;height:1.22em}
+.card .abil{min-height:1.6em}
+}
