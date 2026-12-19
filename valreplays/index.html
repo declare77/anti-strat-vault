@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ValReplays · Watch your VALORANT replays on the minimap, free</title>
+<meta name="description" content="Drop in a VALORANT replay and watch every round on the minimap: positions, utility, kills, economy and ultimates. Free, in your browser, nothing uploaded. Part of ValoStratbook.">
+<meta property="og:title" content="ValReplays · See why you lost that round">
+<meta property="og:description" content="Watch your VALORANT replays round by round on the minimap. Free, in your browser, nothing uploaded.">
+<meta property="og:image" content="https://valreplays.pages.dev/share.jpg">
+<meta property="og:url" content="https://valreplays.pages.dev/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@AntiStratVault">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0D1620;--card:#152230;--line:#24384a;--text:#ECE8E1;--dim:#9AA8B3;--faint:#5C6C78;--red:#FF4655;--teal:#3EE0C0}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;
+  background:radial-gradient(900px 600px at 0% 0%,rgba(255,70,85,.20),transparent 60%),radial-gradient(900px 700px at 100% 100%,rgba(62,224,192,.14),transparent 60%),var(--bg)}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:26px 0}
+.brand{display:flex;align-items:center;gap:14px;text-decoration:none}
+.mark{width:42px;height:42px;border-radius:7px;background:#0F1923;border:2px solid var(--text);display:flex;align-items:center;justify-content:center;font:30px/1 Anton;color:var(--red);padding-top:2px}
+.bname{font:600 18px 'IBM Plex Mono';letter-spacing:.2em}
+.bsub{font:500 12px 'IBM Plex Mono';letter-spacing:.2em;color:var(--teal);margin-top:2px}
+.navlinks{display:flex;gap:22px;align-items:center;font-size:15px;color:var(--dim)}
+.navlinks a{text-decoration:none}.navlinks a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:10px;font:700 16px Inter;text-decoration:none;border-radius:10px;padding:14px 22px;transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.btn.primary{background:var(--red);color:#fff;box-shadow:0 10px 30px rgba(255,70,85,.3)}
+.btn.ghost{border:1px solid var(--line);color:var(--text);background:rgba(255,255,255,.03)}
+.pill{display:inline-block;font:700 13px 'IBM Plex Mono';letter-spacing:.2em;padding:7px 14px;border-radius:999px;background:var(--teal);color:#0F1923}
+.hero{display:grid;grid-template-columns:1fr;gap:28px;padding:40px 0 30px;text-align:center;justify-items:center}
+h1{font:400 clamp(54px,9vw,112px)/.95 Anton;text-transform:uppercase;margin:6px 0 0;letter-spacing:-.005em}
+h1 .red{color:var(--red)}
+.lede{max-width:680px;color:var(--dim);font-size:clamp(17px,2vw,20px);margin:0}
+.ctas{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.note{font-size:14px;color:var(--faint)}
+.shot{margin:18px auto 0;max-width:1100px;border-radius:16px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.1)}
+.shot img{display:block;width:100%;height:auto}
+section{padding:70px 0}
+h2{font:400 clamp(36px,5vw,56px)/1 Anton;text-transform:uppercase;margin:0 0 30px;text-align:center}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px}
+.num{width:34px;height:34px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:14px}
+.card b{display:block;font-size:18px;margin-bottom:6px}
+.card p{margin:0;color:var(--dim);font-size:15.5px}
+code{font:500 14px 'IBM Plex Mono';background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;padding:2px 7px;color:var(--text);word-break:break-all}
+.feats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.feats .card b{color:var(--teal)}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.plan .tag{font:700 14px 'IBM Plex Mono';letter-spacing:.2em}
+.plan .price{font:400 54px/1 Anton;margin:12px 0 14px}
+.plan .price small{font:500 15px Inter;color:var(--dim);margin-left:8px}
+.plan ul{margin:0;padding:0;list-style:none;color:var(--dim);font-size:15.5px}
+.plan li{padding:4px 0}.plan li::before{content:"◆";color:var(--c);margin-right:10px;font-size:12px}
+.plan.team{border:2px solid var(--red)}
+.cta-band{text-align:center;background:linear-gradient(120deg,rgba(255,70,85,.16),rgba(62,224,192,.10));border:1px solid var(--line);border-radius:18px;padding:50px 24px}
+footer{padding:40px 0 50px;color:var(--faint);font-size:13.5px;border-top:1px solid var(--line);margin-top:30px}
+footer .row{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:14px}
+footer a{color:var(--dim)}
+@media (max-width:860px){.steps,.feats,.plans{grid-template-columns:1fr}.navlinks .hide{display:none}section{padding:50px 0}}
+.navlinks .btn{white-space:nowrap}
+@media (max-width:420px){.bname{letter-spacing:.12em;font-size:16px}.bsub{font-size:10px}.wrap{padding:0 18px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="./"><div class="mark">V</div><div><div class="bname">VALREPLAYS</div><div class="bsub">BY VALO STRATBOOK</div></div></a>
+    <div class="navlinks">
+      <a class="hide" href="#how">How it works</a>
+      <a class="hide" href="#plans">Plans</a>
+      <a class="btn ghost" style="padding:9px 16px;font-size:14px" href="https://valostratbook.pages.dev/#replays">Open Replay Room</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <span class="pill">FREE TO WATCH</span>
+    <h1>See why you <span class="red">lost</span><br>that round.</h1>
+    <p class="lede">Drop in a VALORANT replay and watch every round on the minimap: where everyone went, the utility they used, kills, economy and ultimates. It runs in your browser and the file never leaves your PC.</p>
+    <div class="ctas">
+      <a class="btn primary" href="https://valostratbook.pages.dev/#replays">Watch a replay now →</a>
+      <a class="btn ghost" href="#how">How it works</a>
+    </div>
+    <div class="note">No sign-up. No download. Works on Windows replays from Competitive, Unrated, Swiftplay and Premier.</div>
+    <div class="shot"><img src="replay-room.jpg" width="1600" height="1000" alt="Replay Room playing a Bind match: both teams' player cards on the sides, everyone's position and utility on the minimap in the middle, and the round timeline along the bottom"></div>
+  </header>
+
+  <section id="how">
+    <h2>Three steps</h2>
+    <div class="steps">
+      <div class="card"><div class="num">1</div><b>Download the replay</b><p>In VALORANT, open Career, pick a match and press its replay button.</p></div>
+      <div class="card"><div class="num">2</div><b>Find the file</b><p>Press Win + R and paste <code>%LOCALAPPDATA%\VALORANT\Saved\Demos</code>. The newest .vrf file is your match.</p></div>
+      <div class="card"><div class="num">3</div><b>Drop it in</b><p>Open Replay Room, drop the file, and skip through every round. Nothing is uploaded.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What you see</h2>
+    <div class="feats">
+      <div class="card"><b>Every position</b><p>All ten players moving on the minimap, with vision cones and trails.</p></div>
+      <div class="card"><b>Every bit of util</b><p>Smokes, walls, drones, traps and flashes where and when they were used.</p></div>
+      <div class="card"><b>Live player cards</b><p>Health, armour, credits, guns, abilities and ult points as the round plays.</p></div>
+      <div class="card"><b>The whole match</b><p>One timeline with every round, kills, deaths and ults for any player.</p></div>
+    </div>
+  </section>
+
+  <section id="plans">
+    <h2>Free to watch. Pay once to keep.</h2>
+    <div class="plans">
+      <div class="card plan" style="--c:var(--teal)"><div class="tag" style="color:var(--teal)">FREE</div><div class="price">$0</div>
+        <ul><li>Watch replays on the minimap</li><li>One enemy team in your Stratbook</li><li>Every map, notes + drawing</li></ul></div>
+      <div class="card plan" style="--c:var(--text)"><div class="tag">SOLO</div><div class="price">$9<small>USD once</small></div>
+        <ul><li>Keep replays after Valorant deletes them</li><li>Pin a replay moment to a strat</li><li>Unlimited enemy teams</li></ul></div>
+      <div class="card plan team" style="--c:var(--red)"><div class="tag" style="color:var(--red)">TEAM</div><div class="price">$39<small>USD once</small></div>
+        <ul><li>Share notes live with your roster</li><li>Shared replay library</li><li>8 devices for staff</li></ul></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="cta-band">
+      <h2 style="margin-bottom:14px">Your next review starts here</h2>
+      <p class="lede" style="margin:0 auto 26px">ValReplays is the Replay Room inside ValoStratbook, the strat book for VALORANT coaches and IGLs.</p>
+      <div class="ctas">
+        <a class="btn primary" href="https://valostratbook.pages.dev/#replays">Open Replay Room</a>
+        <a class="btn ghost" href="https://valostratbook.pages.dev/">See ValoStratbook</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="row">
+      <span>ValReplays · part of <a href="https://valostratbook.pages.dev/">ValoStratbook</a></span>
+      <span><a href="https://x.com/AntiStratVault" target="_blank" rel="noopener">X</a> · <a href="mailto:antistratvault@gmail.com">antistratvault@gmail.com</a></span>
+    </div>
+    ValoStratbook isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+  </footer>
+</div>
+</body>
+</html>
