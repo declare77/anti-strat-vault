@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219g";
-import { ARENA } from "./sample.js?v=20261219g";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219h";
+import { ARENA } from "./sample.js?v=20261219h";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -135,7 +135,7 @@ export function makeRenderer(canvas) {
     for (const [t, x, y] of ARENA.labels) ctx.fillText(t, x * S, y * S);
   }
 
-  function draw(replay, view, time, opts) {
+  function drawScene(replay, view, time, opts) {
     const P = view.toUV || ((x, y) => [x, y]);
     const px = (x, y) => { const [u, v] = P(x, y); return [u * S, v * S]; };
     const round = view.round;
@@ -400,6 +400,31 @@ export function makeRenderer(canvas) {
         ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill(); ctx.stroke();
       }
     }
+  }
+
+  // The map drawn larger: the empty border round each minimap is cropped away, so the
+  // map and everything on it (agents, abilities, areas) scale up together.
+  const crops = new Map();
+  function mapCrop(name) {
+    const k = sq(name); if (crops.has(k)) return crops.get(k);
+    const walk = floorMask(name); if (!walk) return null; // not loaded yet: draw uncropped this frame
+    let x0 = MW, y0 = MW, x1 = -1, y1 = -1;
+    for (let y = 0; y < MW; y++) for (let x = 0; x < MW; x++) if (walk[y * MW + x]) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    let c = null;
+    if (x1 > x0) {
+      const side = Math.min(1, Math.max(x1 - x0, y1 - y0) / MW * 1.05), cx = (x0 + x1) / 2 / MW, cy = (y0 + y1) / 2 / MW;
+      c = { side, x0: Math.max(0, Math.min(1 - side, cx - side / 2)), y0: Math.max(0, Math.min(1 - side, cy - side / 2)) };
+    }
+    crops.set(k, c); return c;
+  }
+  function draw(replay, view, time, opts) {
+    const crop = view.toUV && replay.source !== "sample" ? mapCrop(replay.map?.name) : null;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#0f1419"; ctx.fillRect(0, 0, S, S);
+    if (crop) { const k = 1 / crop.side; ctx.setTransform(k, 0, 0, k, -crop.x0 * S * k, -crop.y0 * S * k); }
+    try { drawScene(replay, view, time, opts); } finally { ctx.setTransform(1, 0, 0, 1, 0, 0); }
   }
 
   window.addEventListener("resize", resize);

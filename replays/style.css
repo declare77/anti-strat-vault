@@ -313,3 +313,13 @@ body{overflow-x:hidden}
 .card .por img{object-position:50% 18%}
 .card .nm{flex:1 1 auto;min-width:3.2em}
 .card .kd{flex:none}
+/* A bigger map: the player cards are capped in width (the map takes what's left), and the
+   HP bars are shorter so names, K/D and guns still fit on a narrower card. */
+.layout{--m:min(calc(100vh - 210px),calc(100vw - 452px));grid-template-columns:minmax(200px,340px) var(--m) minmax(200px,340px);justify-content:center}
+.card .bar{flex:0 1 4.5em;min-width:2em}
+@media (max-width:1250px){.layout{--m:min(calc(100vh - 210px),calc(100vw - 420px));grid-template-columns:minmax(190px,260px) var(--m) minmax(190px,260px)}}
+@media (max-width:820px){.layout{grid-template-columns:1fr 1fr}}
+.card .ult{width:calc(3.4em + 1em);padding:0 .5em}.card .ult svg{width:3.4em;height:3.4em}
+.card .hpline{gap:.45em}.card .info{overflow:hidden}
+@media (max-width:820px){.card .bar{display:none}.card .ult svg{width:2.6em;height:2.6em}.card .ult{width:auto;padding:0 .35em}.card .info{padding:0 .5em}}
+@media (max-width:480px){.top{gap:6px;padding:8px}.actions{gap:4px}.actions .btn{padding:6px 7px}.actions .btn.ghost svg{width:15px;height:15px}}

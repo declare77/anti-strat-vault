@@ -1499,6 +1499,15 @@ body{font-size:15px;}
 .replays-pane iframe{flex:1; width:100%; border:0; display:block; background:#0F1923;}
 .app.replays-mode .main{height:100vh; overflow:hidden;}
 .app.replays-mode .content{display:none;}
+/* Replay Room needs the room for its map: on desktop the Vault's sidebar gets narrower
+   and its top bar (just the Vault / Replay Room crumb) steps aside while it's open. */
+@media (min-width:821px){
+  .app.replays-mode{grid-template-columns:216px 1fr;}
+  .app.replays-mode .topbar{display:none;}
+  .app.replays-mode .brand{padding:0 14px 16px;}
+  .app.replays-mode .brand .title{font-size:21px;}
+  .app.replays-mode .sidebar-section-label{padding:0 14px;}
+}
 .welcome-replays{display:flex; align-items:center; gap:18px; margin:30px 0 0; padding:18px 20px; border-radius:10px;
   border:1px solid var(--border-strong); background:var(--bg-card); max-width:720px;}
 .welcome-replays .wr-text{flex:1; min-width:0;}
@@ -1597,7 +1606,7 @@ body{font-size:15px;}
 <div id="modalRoot"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="asvBlueprint" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.043 0.06 0.09 0.30 0.55"/><feFuncG type="table" tableValues="0.078 0.19 0.29 0.62 0.92"/><feFuncB type="table" tableValues="0.114 0.24 0.33 0.66 0.95"/></feComponentTransfer></filter></svg>
 
-<script src="replays/brand.js?v=20261219g"></script>
+<script src="replays/brand.js?v=20261219h"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
@@ -5516,7 +5525,7 @@ function openReplays(){
   var pane = document.getElementById('replaysPane');
   if (!replaysFrame){
     replaysFrame = document.createElement('iframe');
-    replaysFrame.src = 'replays/index.html?v=20261219g';
+    replaysFrame.src = 'replays/index.html?v=20261219h';
     replaysFrame.title = REPLAYS.name;
     replaysFrame.setAttribute('allow', 'clipboard-write');
     pane.appendChild(replaysFrame);
