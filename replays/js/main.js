@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt } from "./replay.js?v=20261219d";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219d";
-import { makeRenderer } from "./render.js?v=20261219d";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219d";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219d";
-import * as Lib from "./library.js?v=20261219d";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP } from "./replay.js?v=20261219e";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219e";
+import { makeRenderer } from "./render.js?v=20261219e";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219e";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219e";
+import * as Lib from "./library.js?v=20261219e";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -605,30 +605,53 @@ $("keepBtn").onclick = async () => {
   } catch (err) { toast(`Couldn't save this match: ${err.message}`, 8000); }
 };
 
-// Pin: everyone alive at this moment, with their last few seconds of movement, as a Vault map diagram.
+// Pin: everyone alive at this moment, with the abilities and walls out on the map, as a Vault map diagram (no movement trails).
 const SIDE_COLOR = { attack: "#FF4655", defense: "#4FA3FF" };
 const r4 = v => Math.round(v * 10000) / 10000;
 const inMap = ([u, v]) => u >= 0 && u <= 1 && v >= 0 && v <= 1;
 function momentSnapshot() {
   const R = S.replay, r = S.round, t = S.time, P = S.view.toUV || ((x, y) => [x, y]);
-  const agents = [], strokes = [];
+  const agents = [], strokes = [], abilities = [], lines = [];
   for (const p of R.players) {
     if (isDead(R, p.id, r, t)) continue;
     const st = stateAt(R, p.id, t); if (!st) continue;
     const uv = P(st.x, st.y); if (!inMap(uv)) continue;
     const side = roleOf(r, p.team) === "atk" ? "attack" : "defense";
     agents.push({ id: `agent_${p.id}`, agent: squash(p.agent), side, x: r4(uv[0]), y: r4(uv[1]) });
-    const pts = trail(R, p.id, t, Math.min(5, t - r.start), 0.25).map(s => P(s.x, s.y)).filter(inMap).map(([u, v]) => [r4(u), r4(v)]);
-    // Break the trail where it jumps (a teleport or a gap in the recording), so it never draws a line across walls.
-    let seg = [];
-    const flush = () => { if (seg.length > 1) strokes.push({ color: SIDE_COLOR[side], width: 3, mode: "draw", points: seg }); seg = []; };
-    for (const q of pts) { const l = seg[seg.length - 1]; if (l && Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.06) flush(); seg.push(q); }
-    flush();
+  }
+  // Abilities on the map at this moment, as the Vault's own ability icons (agent and key),
+  // and Viper's wall (and other straight walls) as Vault lines. No movement trails.
+  const UV = (x, y) => { const uv = P(x, y); return inMap(uv) ? [r4(uv[0]), r4(uv[1])] : null; };
+  const addLine = (a, b) => {
+    if (!a || !b || Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.012) return;
+    lines.push({ cx: r4((a[0] + b[0]) / 2), cy: r4((a[1] + b[1]) / 2), ex: b[0], ey: b[1] });
+  };
+  for (const o of placedAt(R, r, t)) {
+    const st = placedStyle(o), ab = placedAbility(R, o);
+    if (!ab.agent || st.kind === "pulse" || st.kind === "burst") continue;
+    const pos = placedPos(o, t);
+    if (st.kind === "viperwall") {
+      const runs = wallRuns(o.pts, t, WALL_GAP);
+      if (runs.length) for (const run of runs) { if (run.length > 1) addLine(UV(run[0][1], run[0][2]), UV(run[run.length - 1][1], run[run.length - 1][2])); }
+      else if (o.yaw != null) { const a = o.yaw * Math.PI / 180, L = Math.min(1, (t - o.t0) / 1.2) * st.r; addLine(UV(o.x, o.y), UV(o.x + Math.cos(a) * L, o.y + Math.sin(a) * L)); }
+    } else if (st.kind === "wall" && o.yaw != null) {
+      const a = (o.yaw + 90) * Math.PI / 180, h = st.r;
+      addLine(UV(o.x - Math.cos(a) * h, o.y - Math.sin(a) * h), UV(o.x + Math.cos(a) * h, o.y + Math.sin(a) * h));
+    }
+    const letter = (o.folder.match(/^Ability_(\w)/) || [])[1] || (o.cls.match(/_([CQEX4])_/) || [])[1];
+    const known = !ab.ult && ab.name && S.view.icons?.[ab.agent]?.abil?.[squash(ab.name)]?.key;
+    const key = ab.ult ? "X" : known || (letter === "4" ? "C" : /^[CQE]$/.test(letter || "") ? letter : null);
+    const at = UV(pos.x, pos.y);
+    if (!key || !at) continue;
+    const agent = squash(ab.agent);
+    // One icon per ability where several pieces sit together (wall segments, globules).
+    if (abilities.some(q => q.agent === agent && q.key === key && Math.hypot(q.x - at[0], q.y - at[1]) < 0.05)) continue;
+    abilities.push({ id: `ability_${abilities.length}`, agent, key, x: at[0], y: at[1] });
   }
   // The spike, as a yellow dot, once planted.
   const plant = R.events.find(e => e.type === "plant" && e.t >= r.start && e.t <= t);
   if (plant && plant.x != null) { const uv = P(plant.x, plant.y); if (inMap(uv)) strokes.push({ color: "#FFD447", width: 14, mode: "draw", points: [[r4(uv[0]), r4(uv[1])]] }); }
-  return { strokes, agents, abilities: [], lines: [] };
+  return { strokes, agents, abilities, lines };
 }
 
 $("pinBtn").onclick = () => {

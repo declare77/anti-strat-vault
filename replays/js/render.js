@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219d";
-import { ARENA } from "./sample.js?v=20261219d";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219e";
+import { ARENA } from "./sample.js?v=20261219e";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -20,6 +20,84 @@ export function makeRenderer(canvas) {
     return im.complete && im.naturalWidth ? im : null;
   };
   const sq = x => String(x || "").toLowerCase().replace(/[^a-z]/g, "");
+
+  // ---- Viper's Pit ----------------------------------------------------------------------
+  // The replay gives only where the cloud was cast, not its shape. So the cloud is grown from
+  // that point over the floor the minimap shows, up to the Pit's radius measured along the
+  // floor: it stops at walls and the map's edge and wraps round corners, but it can't tell
+  // floors apart where the map stacks them. Radius: 9 m, the official Valorant wiki's figure
+  // (marked there as an estimate). It grows over its first 6 s (1 s cast, 5 s spreading).
+  const PIT_R = 900, PIT_GROW = 6, MW = 512;
+  const masks = new Map(); // map name -> walkable floor at MW x MW, null while loading, false if missing
+  function floorMask(name) {
+    const k = sq(name); if (!k) return false;
+    if (masks.has(k)) return masks.get(k);
+    masks.set(k, null);
+    const im = new Image();
+    im.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = MW;
+      const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, MW, MW);
+      const d = g.getImageData(0, 0, MW, MW).data, walk = new Uint8Array(MW * MW);
+      for (let i = 0; i < MW * MW; i++) walk[i] = d[i * 4 + 3] > 128 && d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2] > 150 ? 1 : 0;
+      masks.set(k, walk);
+    };
+    im.onerror = () => masks.set(k, false);
+    // The Vault's own copy of the minimap (same picture as the one drawn, same origin, so it can be read).
+    im.src = new URL(`../../minimap-${k}.png`, import.meta.url).href;
+    return null;
+  }
+  // Distance along the floor from the cast point to every pixel within reach (8-way steps).
+  function pitField(walk, u, v, rPx) {
+    let cx = Math.round(u * MW), cy = Math.round(v * MW);
+    const inside = (x, y) => x >= 0 && y >= 0 && x < MW && y < MW;
+    if (!inside(cx, cy)) return null;
+    if (!walk[cy * MW + cx]) { // cast against a wall line: start from the nearest floor pixel
+      let best = null;
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+        const x = cx + dx, y = cy + dy;
+        if (inside(x, y) && walk[y * MW + x] && (!best || dx * dx + dy * dy < best[2])) best = [x, y, dx * dx + dy * dy];
+      }
+      if (!best) return null; [cx, cy] = best;
+    }
+    const R = Math.ceil(rPx) + 1, x0 = Math.max(0, cx - R), y0 = Math.max(0, cy - R);
+    const bw = Math.min(MW, cx + R + 1) - x0, bh = Math.min(MW, cy + R + 1) - y0;
+    const dist = new Float32Array(bw * bh).fill(Infinity);
+    const heap = []; // [d, i] binary min-heap
+    const push = (d, i) => { heap.push([d, i]); let n = heap.length - 1; while (n) { const m = (n - 1) >> 1; if (heap[m][0] <= d) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let n = 0;
+      for (;;) { const l = 2 * n + 1, r = l + 1; let m = n; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m; } } return top; };
+    const s0 = (cy - y0) * bw + (cx - x0); dist[s0] = 0; push(0, s0);
+    const steps = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
+    while (heap.length) {
+      const [d, i] = pop(); if (d > dist[i]) continue;
+      const bx = i % bw, by = (i / bw) | 0;
+      for (const [dx, dy, c] of steps) {
+        const nx = bx + dx, ny = by + dy; if (nx < 0 || ny < 0 || nx >= bw || ny >= bh) continue;
+        const j = ny * bw + nx, nd = d + c; if (nd > rPx || nd >= dist[j] || !walk[(ny + y0) * MW + nx + x0]) continue;
+        dist[j] = nd; push(nd, j);
+      }
+    }
+    return { dist, x0, y0, bw, bh, cnv: document.createElement("canvas") };
+  }
+  // Draws the Pit; returns false when it can't be shaped (no minimap copy yet), to fall back to a soft disc.
+  function drawPit(p, mapName, u, v, rPx, cur) {
+    const walk = floorMask(mapName); if (!walk) return false;
+    if (!p._pit || p._pit.r !== rPx) { p._pit = pitField(walk, u, v, rPx); if (p._pit) p._pit.r = rPx; }
+    const f = p._pit; if (!f) return false;
+    const { dist, bw, bh, cnv } = f;
+    if (cnv.width !== bw) { cnv.width = bw; cnv.height = bh; }
+    const g = cnv.getContext("2d"), img = g.createImageData(bw, bh), o = img.data;
+    for (let i = 0; i < dist.length; i++) {
+      const d = dist[i]; if (!(d <= cur)) continue;
+      const edge = Math.max(0, 1 - (cur - d) / 3); // a brighter rim where it's still spreading or meets nothing
+      const n = ((i * 2654435761) >>> 0) % 997 / 997; // a little grain, so it reads as gas
+      o[i * 4] = 60 + edge * 40; o[i * 4 + 1] = 205 + edge * 30; o[i * 4 + 2] = 95; o[i * 4 + 3] = (0.46 + 0.22 * edge + 0.06 * n) * 255;
+    }
+    g.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(cnv, f.x0 / MW * S, f.y0 / MW * S, bw / MW * S, bh / MW * S);
+    return true;
+  }
 
   function resize() {
     const box = canvas.parentElement.getBoundingClientRect();
@@ -92,7 +170,8 @@ export function makeRenderer(canvas) {
     const unit = (x, y, r) => { const [a, b] = px(x, y), [c, d] = px(x + r * G, y); return Math.hypot(c - a, d - b); };
     const onMap = placedAt(replay, round, time);
     for (const pass of [0, 1]) for (const p of onMap) {
-      const st = placedStyle(p), ab = placedAbility(replay, p), art = placedArt(replay, p), pos = placedPos(p, time);
+      const ab = placedAbility(replay, p), pit = ab.ult && (ab.agent === "Viper" || /pandemic/i.test(p.code || ""));
+      const st = pit ? { kind: "icon", r: 0 } : placedStyle(p), art = pit ? null : placedArt(replay, p), pos = placedPos(p, time);
       const [x, y] = px(pos.x, pos.y), col = ab.team ? COL[ab.team] : "#ffffff", age = time - p.t0;
       if (pass === 0 && pos.moving) {
         // Moving pawns (drones, Wingman, Prowler): the last 3 s of their path as a faint trail.
@@ -104,6 +183,16 @@ export function makeRenderer(canvas) {
         }
         if (!first) { ctx.lineTo(x, y); ctx.stroke(); }
         ctx.setLineDash([]);
+        continue;
+      }
+      if (pit && pass === 0) {
+        const [u, v] = [x / S, y / S], rr = unit(p.x, p.y, PIT_R), k = Math.min(1, Math.max(0, age / PIT_GROW));
+        const cur = rr * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)));
+        if (replay.source === "sample" || !drawPit(p, replay.map?.name, u, v, rr / S * MW, cur / S * MW)) {
+          const g = ctx.createRadialGradient(x, y, 0, x, y, cur);
+          g.addColorStop(0, "#3ccf5e88"); g.addColorStop(0.8, "#3ccf5e70"); g.addColorStop(1, "#3ccf5e00");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, cur, 0, 7); ctx.fill();
+        }
         continue;
       }
       const artImg = art && icon(art.src);
@@ -257,7 +346,7 @@ export function makeRenderer(canvas) {
       if (isDead(replay, p.id, round, time)) continue;
       const st = stateAt(replay, p.id, time);
       if (!st) continue;
-      const [x, y] = px(st.x, st.y), c = COL[p.team], R = 0.012 * S;
+      const [x, y] = px(st.x, st.y), c = COL[p.team], R = 0.0108 * S;
 
       if (opts.trails) {
         const tr = trail(replay, p.id, time, 4);

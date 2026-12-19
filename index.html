@@ -1597,7 +1597,7 @@ body{font-size:15px;}
 <div id="modalRoot"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="asvBlueprint" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.043 0.06 0.09 0.30 0.55"/><feFuncG type="table" tableValues="0.078 0.19 0.29 0.62 0.92"/><feFuncB type="table" tableValues="0.114 0.24 0.33 0.66 0.95"/></feComponentTransfer></filter></svg>
 
-<script src="replays/brand.js?v=20261219d"></script>
+<script src="replays/brand.js?v=20261219e"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
@@ -5516,7 +5516,7 @@ function openReplays(){
   var pane = document.getElementById('replaysPane');
   if (!replaysFrame){
     replaysFrame = document.createElement('iframe');
-    replaysFrame.src = 'replays/index.html?v=20261219d';
+    replaysFrame.src = 'replays/index.html?v=20261219e';
     replaysFrame.title = REPLAYS.name;
     replaysFrame.setAttribute('allow', 'clipboard-write');
     pane.appendChild(replaysFrame);
@@ -5567,8 +5567,12 @@ function cleanPinSnapshot(snap){
     agents: (snap && Array.isArray(snap.agents) ? snap.agents : []).filter(function(a){ return a && known[a.agent] && ok(a.x) && ok(a.y); }).slice(0, 10).map(function(a){
       return { id: genId('agent'), agent: a.agent, side: a.side === 'defense' ? 'defense' : 'attack', x: a.x, y: a.y };
     }),
-    abilities: [],
-    lines: []
+    abilities: (snap && Array.isArray(snap.abilities) ? snap.abilities : []).filter(function(a){ return a && known[a.agent] && /^[CQEX]$/.test(a.key) && ok(a.x) && ok(a.y); }).slice(0, 40).map(function(a){
+      return { id: genId('ability'), agent: a.agent, key: a.key, x: a.x, y: a.y };
+    }),
+    lines: (snap && Array.isArray(snap.lines) ? snap.lines : []).filter(function(l){ return l && ok(l.cx) && ok(l.cy) && ok(l.ex) && ok(l.ey); }).slice(0, 20).map(function(l){
+      return { id: genId('line'), cx: l.cx, cy: l.cy, ex: l.ex, ey: l.ey };
+    })
   };
 }
 
@@ -5597,7 +5601,7 @@ function showPinMomentModal(msg){
     '<div class="modal-backdrop" id="pinBackdrop">' +
       '<div class="modal snap-modal">' +
         '<h3>Pin this moment to a strat</h3>' +
-        '<p class="pin-moment-line">' + esc(m.name) + ', round ' + esc(String(msg.round || '')) + ' at ' + esc(String(msg.clock || '')) + '. Everyone alive goes on the map with their last few seconds of movement.</p>' +
+        '<p class="pin-moment-line">' + esc(m.name) + ', round ' + esc(String(msg.round || '')) + ' at ' + esc(String(msg.clock || '')) + '. Everyone alive goes on the map, with the abilities and walls that are out at that moment.</p>' +
         '<div class="snap-modal-body">' +
           '<div class="snap-preview-wrap"><canvas id="pinPreview" aria-label="Replay moment as a map diagram"></canvas></div>' +
           '<div class="snap-modal-form">' +

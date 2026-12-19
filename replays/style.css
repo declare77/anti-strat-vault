@@ -307,3 +307,9 @@ body{overflow-x:hidden}
 @media (max-width:1250px){
 .layout{grid-template-columns:minmax(210px,1fr) var(--m) minmax(210px,1fr);gap:10px;padding:10px}
 .actions .btn.ghost .lbl{display:none}.actions .btn.ghost{padding:7px 10px}.actions .btn.ghost svg{width:17px;height:17px}}
+/* Player names come first on the cards: a narrower portrait leaves them room, and the
+   name keeps a few letters before the K/D gives way. */
+.card .por{aspect-ratio:.72}
+.card .por img{object-position:50% 18%}
+.card .nm{flex:1 1 auto;min-width:3.2em}
+.card .kd{flex:none}
