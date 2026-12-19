@@ -27,4 +27,4 @@ The Replays page plays VALORANT replay files (`.vrf`, from `%LOCALAPPDATA%\VALOR
 - **Name:** set in `replays/brand.js` (`name`), used by the sidebar, the welcome card and the replay page.
 - **Plans:** also in `replays/brand.js` (`plans`). Free watches replays; Solo keeps them in the browser (IndexedDB, gzipped parsed match) and pins a moment to a strat as a map diagram; Team shares matches with a strat book's players.
 - **Team library:** stored in Firestore under `sharedTeams/{code}/replays/{id}` with the gzipped match split into `chunks/{n}`. Publish `firestore.rules` from this repo in the Firebase console to turn it on.
-- Source of the player: declare77/vrf-viewer (branch `fix-icons-gekko-drones`). vrfkit is Apache-2.0; its licence and notice are in `replays/third_party/vrfkit/`.
+- Source of the player: declare77/vrf-viewer (main, Dec 19 2026: Gekko's Dizzy and the other Gekko fixes). vrfkit is Apache-2.0; its licence and notice are in `replays/third_party/vrfkit/`.

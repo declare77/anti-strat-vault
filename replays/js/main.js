@@ -1,10 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt } from "./replay.js?v=20261219a";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219a";
-import { sampleMatch } from "./sample.js?v=20261219a";
-import { makeRenderer } from "./render.js?v=20261219a";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219a";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219a";
-import * as Lib from "./library.js?v=20261219a";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt } from "./replay.js?v=20261219b";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219b";
+import { sampleMatch } from "./sample.js?v=20261219b";
+import { makeRenderer } from "./render.js?v=20261219b";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219b";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219b";
+import * as Lib from "./library.js?v=20261219b";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
