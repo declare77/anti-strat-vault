@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219m";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219n";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -407,36 +407,60 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219m` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219n` } : null);
 }
-// Cypher's Trapwire comes as its two anchors, one on each wall. Two of Cypher's objects that
-// share an ability key (or, with no key to read, a class), appear within 1.5 s of each other
-// and sit 0.6 to 15 m apart are one trapwire: the map draws the wire between them with one
-// Trapwire icon, not two cages. Cages (key Q) and Spycam never pair.
+// Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
+// Names can't tell them apart (the replay's names for them aren't reliable here), but charges
+// can: placing a Trapwire spends one charge and makes two objects, each cage spends its own.
+// So two of Cypher's objects that came from the same spent charge are one trapwire: the map
+// draws the wire between them with one Trapwire icon. With no charge data, only two objects
+// placed at the same moment (0.3 s) are paired.
 const keyOf = p => { const k = (p.folder.match(/^Ability_(\w)/) || [])[1] || (p.cls.match(/_([CQEX4])_/) || [])[1] || null; return k === "4" ? "C" : k; };
 const isCypher = (replay, p) => placedAbility(replay, p).agent === "Cypher" || /gumshoe/i.test(p.code || "");
+function chargeDrops(replay, by) {
+  const cache = replay._drops ??= {};
+  if (cache[by]) return cache[by];
+  const out = [];
+  for (const [cls, d] of Object.entries(replay.abilities?.[by] || {})) {
+    const t = d?.res?.t || [], n = d?.res?.n || [];
+    for (let i = 1; i < n.length; i++) if (n[i] < n[i - 1]) out.push({ t: t[i], cls });
+  }
+  return (cache[by] = out.sort((x, y) => x.t - y.t));
+}
+function dropOf(replay, p) { // the charge spent just before this object appeared
+  if (p._drop !== undefined) return p._drop;
+  let best = null;
+  if (p.by) for (const d of chargeDrops(replay, p.by)) {
+    if (d.t > p.t0 + 0.3) break;
+    if (p.t0 - d.t <= 3) best = d;
+  }
+  return (p._drop = best);
+}
 export function trapPair(replay, p) {
   if (p._pair !== undefined) return p._pair;
   p._pair = null;
   if (p.path || !isCypher(replay, p)) return null;
-  const kp = keyOf(p);
-  if (kp === "Q" || kp === "E" || kp === "X" || /cage|camera|spycam/i.test(p.cls)) return null;
-  let best = null;
-  for (const q of replay.placed || []) {
-    if (q === p || q.path || q._pair || Math.abs(q.t0 - p.t0) > 1.5 || !isCypher(replay, q)) continue;
-    if (p.by && q.by && p.by !== q.by) continue;
-    const kq = keyOf(q);
-    if (kp || kq ? kp !== kq : q.cls !== p.cls) continue;
+  const dp = dropOf(replay, p), kp = keyOf(p);
+  const mates = (replay.placed || []).filter(q => {
+    if (q === p || q.path || Math.abs(q.t0 - p.t0) > 3 || !isCypher(replay, q)) return false;
+    if (p.by && q.by && p.by !== q.by) return false;
     const d = Math.hypot(q.x - p.x, q.y - p.y);
-    if (d < 60 || d > 1500) continue;
-    const dt = Math.abs(q.t0 - p.t0);
-    if (!best || dt < best.dt) best = { q, dt };
-  }
-  if (best) {
-    const q = best.q, lead = p.t0 < q.t0 || (p.t0 === q.t0 && (p.x < q.x || (p.x === q.x && p.y < q.y)));
+    if (d < 60 || d > 1500) return false;
+    if (dp) return dropOf(replay, q) === dp; // same spent charge
+    const kq = keyOf(q);
+    return Math.abs(q.t0 - p.t0) <= 0.3 && (kp || kq ? kp === kq : q.cls === p.cls);
+  });
+  if (mates.length === 1 && !mates[0]._pair) {
+    const q = mates[0], lead = p.t0 < q.t0 || (p.t0 === q.t0 && (p.x < q.x || (p.x === q.x && p.y < q.y)));
     p._pair = { mate: q, lead }; q._pair = { mate: p, lead: !lead };
   }
   return p._pair;
+}
+// One of Cypher's objects that isn't half of a trapwire is never a trapwire: a lone object the
+// name-matching calls Trapwire is a Cyber Cage.
+export function cypherName(replay, p, name) {
+  if (!isCypher(replay, p) || p.path) return name;
+  return /trap/i.test(name || "") && !trapPair(replay, p) ? "Cyber Cage" : name;
 }
 // Sage's wall comes as one object per segment: the segments laid together, in order along the wall.
 export function wallGroup(replay, p) {
@@ -459,22 +483,6 @@ export function brokenAt(p) {
   for (const [ts, v] of p.life || []) { if (v > 0) had = true; else if (had) { t = ts; break; } }
   return (p._brk = t);
 }
-// Viper's wall brings along a small object of her own where it starts, which reads as one of
-// her other abilities (it showed as a Snake Bite). Anything of Viper's that appears within a
-// second and a half of her wall and within 4 m of where the wall starts is that, so it's hidden.
-export function wallSidekick(replay, p) {
-  if (p._side !== undefined) return p._side;
-  let side = false;
-  if (p.code === "Pandemic" && !/SmokeScreen/.test(p.cls)) {
-    for (const w of replay.placed || []) {
-      if (w.code !== "Pandemic" || !/SmokeScreen/.test(w.cls) || (p.by && w.by && w.by !== p.by)) continue;
-      if (Math.abs(w.t0 - p.t0) > 1.5) continue;
-      const s0 = w.pts?.[0] ? [w.pts[0][1], w.pts[0][2]] : [w.x, w.y];
-      if (Math.hypot(p.x - s0[0], p.y - s0[1]) < 400 || Math.hypot(p.x - w.x, p.y - w.y) < 400) { side = true; break; }
-    }
-  }
-  return (p._side = side);
-}
 // What's on the ground at `time` in this round: started this round, not yet gone.
 export function placedAt(replay, round, time) {
   const out = [];
@@ -484,7 +492,6 @@ export function placedAt(replay, round, time) {
     if (p.x === 0 && p.y === 0) continue; // invisible controllers parked at the origin (Hush's ult)
     // A pawn with no recorded path (an older saved JSON) would sit frozen where it spawned.
     if (/^Pawn_/.test(p.cls) && !p.path) continue;
-    if (wallSidekick(replay, p)) continue;
     const end = Math.min(p.t1 ?? round.end, brokenAt(p));
     if (time <= Math.min(end, round.end)) out.push(p);
   }

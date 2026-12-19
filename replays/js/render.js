@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair } from "./replay.js?v=20261219m";
-import { ARENA } from "./sample.js?v=20261219m";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219n";
+import { ARENA } from "./sample.js?v=20261219n";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -324,7 +324,7 @@ export function makeRenderer(canvas) {
       }
       if (st.kind === "pulse" || st.kind === "burst") continue;
       // Icon in a small team-coloured disc.
-      const ic = view.icons?.[ab.agent], ar = !ab.ult && ab.name && ic?.abil?.[sq(ab.name)];
+      const abName = cypherName(replay, p, ab.name), ic = view.icons?.[ab.agent], ar = !ab.ult && abName && ic?.abil?.[sq(abName)];
       const src = ab.ult ? ic?.ult : ar?.src, alt = ab.ult ? ic?.ultAlt : ar?.alt;
       // Ability badges are about three quarters of an agent marker (R = 0.0108 S), as on the in-game map.
       const im = icon(src, alt), d = (pos.moving ? 0.0092 : 0.0081) * S;
