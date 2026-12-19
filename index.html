@@ -1484,6 +1484,33 @@ body{font-size:15px;}
 .minimap-panel > .draw-toolbar .draw-swatch{width:26px; height:26px;}
 .minimap-panel > .draw-toolbar .draw-thickness{flex:1 1 70px; min-width:56px; gap:6px;}
 .minimap-panel > .draw-toolbar .draw-width-readout{width:30px;}
+
+/* ---------- Replays (the replay page, embedded from replays/) ---------- */
+.nav-replays{display:flex; align-items:center; gap:10px; width:calc(100% - 24px); margin:0 12px 18px; padding:11px 14px;
+  border-radius:8px; border:1px solid var(--border); background:var(--bg-card); color:var(--text); cursor:pointer;
+  font-family:var(--font-display); font-weight:700; font-size:16px; letter-spacing:.06em; text-transform:uppercase; text-align:left;}
+.nav-replays:hover{border-color:var(--border-strong); background:var(--bg-card-hover);}
+.nav-replays.active{border-color:var(--accent); box-shadow:inset 3px 0 0 var(--accent); background:var(--accent-soft);}
+.nav-replays svg{width:18px; height:18px; flex:none; color:var(--accent);}
+.nav-replays .nav-name{flex:1; min-width:0;}
+.nav-replays .nav-new{font-size:11px; letter-spacing:.1em; padding:2px 7px; border-radius:4px; background:var(--accent); color:#fff;}
+.replays-pane{flex:1; display:flex; min-height:0;}
+.replays-pane[hidden]{display:none;}
+.replays-pane iframe{flex:1; width:100%; border:0; display:block; background:#0F1923;}
+.app.replays-mode .main{height:100vh; overflow:hidden;}
+.app.replays-mode .content{display:none;}
+.welcome-replays{display:flex; align-items:center; gap:18px; margin:30px 0 0; padding:18px 20px; border-radius:10px;
+  border:1px solid var(--border-strong); background:var(--bg-card); max-width:720px;}
+.welcome-replays .wr-text{flex:1; min-width:0;}
+.welcome-replays b{display:block; font-family:var(--font-display); font-size:20px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px;}
+.welcome-replays span{color:var(--text-dim); font-size:14.5px; line-height:1.5;}
+.welcome-replays .btn{flex:none;}
+.pin-note-row{display:flex; gap:8px; align-items:flex-start; font-size:14px; color:var(--text-dim);}
+.pin-note-row input{margin-top:3px;}
+.pin-moment-line{font-size:14px; color:var(--text-dim); margin:-4px 0 14px;}
+.share-replay-list{list-style:none; margin:10px 0 16px; padding:0; display:flex; flex-direction:column; gap:8px;}
+.share-replay-list label{display:flex; gap:10px; align-items:center; padding:10px 12px; border:1px solid var(--border); border-radius:8px; cursor:pointer;}
+.share-replay-list label:has(input:checked){border-color:var(--accent);}
 </style>
 <script>
 (function(){
@@ -1510,6 +1537,10 @@ body{font-size:15px;}
         <svg class="icon-moon" width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M14 9.2A6 6 0 1 1 6.8 2a4.7 4.7 0 0 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
       </button>
     </div>
+    <button class="nav-replays" id="navReplays" title="Rewatch your matches on the minimap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M10 8.5v5l4.5-2.5z" fill="currentColor"/><path d="M7 21h10"/></svg>
+      <span class="nav-name" id="navReplaysName">Replays</span><span class="nav-new">New</span>
+    </button>
     <div class="sidebar-section-label">
       <span>ENEMY TEAMS</span>
       <button class="add-team-btn" id="addTeamBtn" title="Add team" aria-label="Add team">
@@ -1558,6 +1589,7 @@ body{font-size:15px;}
   <main class="main">
     <div class="topbar" id="topbar"></div>
     <div class="content" id="content"></div>
+    <div class="replays-pane" id="replaysPane" hidden></div>
   </main>
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 </div>
@@ -1565,6 +1597,7 @@ body{font-size:15px;}
 <div id="modalRoot"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="asvBlueprint" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.043 0.06 0.09 0.30 0.55"/><feFuncG type="table" tableValues="0.078 0.19 0.29 0.62 0.92"/><feFuncB type="table" tableValues="0.114 0.24 0.33 0.66 0.95"/></feComponentTransfer></filter></svg>
 
+<script src="replays/brand.js?v=20261219a"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
@@ -4208,6 +4241,7 @@ function renderPlanBadge(){
 
 function onPlanChanged(){
   renderPlanBadge();
+  sendPlanToReplays();
   if (isTeamLocked(selectedTeamId)){ selectTeam(null); return; }
   renderTeamList();
   if (selectedTeamId && selectedMapId) renderMapDetail();
@@ -4265,9 +4299,9 @@ function showPlansModal(reason){
       '<div class="modal wide plans">' +
         head +
         '<div class="plan-grid">' +
-          card('free', 'Free', 'Free', ['One enemy team of your own', 'Every map, notes and drawing', 'Agent and ability markers', 'Export and import', 'Open books shared with you']) +
-          card('solo', 'Solo', priceText('solo'), ['Everything in Free', 'Unlimited enemy teams', 'Save the map as a diagram on a strat', 'Expanded view for presenting', 'Use on ' + SOLO_DEVICE_LIMIT + ' devices at once']) +
-          card('team', 'Team', priceText('team'), ['Everything in Solo', 'Share strat books live with players', 'Players join free with your link', 'Use on ' + TEAM_DEVICE_LIMIT + ' devices at once for staff']) +
+          card('free', 'Free', 'Free', ['One enemy team of your own', 'Every map, notes and drawing', 'Agent and ability markers', 'Watch your replays on the minimap', 'Export and import', 'Open books shared with you']) +
+          card('solo', 'Solo', priceText('solo'), ['Everything in Free', 'Unlimited enemy teams', 'Save the map as a diagram on a strat', 'Expanded view for presenting', 'Keep replays after Valorant deletes them', 'Pin replay moments to strats', 'Use on ' + SOLO_DEVICE_LIMIT + ' devices at once']) +
+          card('team', 'Team', priceText('team'), ['Everything in Solo', 'Share strat books live with players', 'Players join free with your link', 'Shared replay library for your roster', 'Use on ' + TEAM_DEVICE_LIMIT + ' devices at once for staff']) +
         '</div>' +
         keyArea +
       '</div>' +
@@ -4738,7 +4772,11 @@ function renderTopbar(){
   parts.push('<button class="sidebar-toggle-btn" id="sidebarToggle" aria-label="Open menu" title="Open menu">' +
     '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 4h13M1.5 8h13M1.5 12h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
   '</button>');
-  parts.push('<button class="crumb' + (!selectedTeamId ? ' current' : '') + '" data-nav="home">Vault</button>');
+  parts.push('<button class="crumb' + (!selectedTeamId && !replaysOpen ? ' current' : '') + '" data-nav="home">Vault</button>');
+  if (replaysOpen){
+    parts.push('<span class="crumb-sep">/</span>');
+    parts.push('<button class="crumb current" data-nav="replays">' + esc(REPLAYS.name) + '</button>');
+  }
   if (team){
     parts.push('<span class="crumb-sep">/</span>');
     parts.push('<button class="crumb' + (!selectedMapId ? ' current' : '') + '" data-nav="team">' + esc(team.name) + '</button>');
@@ -4759,6 +4797,8 @@ function renderWelcome(){
       '<h2>Scout the field before you step on it.</h2>' +
       '<p>Pick an enemy team on the left, or add one, to start filing map-by-map attack and defense notes. Every map starts blank — add exactly as many strat slots as you need in each category, and remove any you don’t.</p>' +
       '<button class="cta" id="welcomeAdd">+ Add your first enemy team</button>' +
+      '<div class="welcome-replays"><div class="wr-text"><b>' + esc(REPLAYS.name) + '</b><span>' + esc(REPLAYS.tagline) + '. Open a replay from VALORANT, and pin any moment to a strat as a map diagram.</span></div>' +
+        '<button class="btn danger" id="welcomeReplays">Open ' + esc(REPLAYS.name) + '</button></div>' +
       '<div style="margin-top:34px;">' +
         '<span class="example-tag">EXAMPLE LAYOUT</span>' +
         '<div class="example-panel">' +
@@ -4773,6 +4813,7 @@ function renderWelcome(){
       '</div>' +
     '</div>';
   document.getElementById('welcomeAdd').addEventListener('click', openAddTeam);
+  document.getElementById('welcomeReplays').addEventListener('click', openReplays);
 }
 
 /* ---------------- content: map grid ---------------- */
@@ -5068,6 +5109,7 @@ window.addEventListener('beforeunload', function(){ if (dirty) flushSave(); });
 
 function selectTeam(teamId){
   if (isTeamLocked(teamId)){ showLockedTeam(teamId); return; }
+  leaveReplays();
   closeSidebarMobile();
   flushSave();
   unsubscribeMapDetail();
@@ -5202,6 +5244,7 @@ topbar.addEventListener('click', function(e){
   if (!btn) return;
   var nav = btn.getAttribute('data-nav');
   if (nav==='home') selectTeam(null);
+  else if (nav==='replays') return;
   else if (nav==='team') backToTeamGrid();
 });
 
@@ -5450,6 +5493,311 @@ function setupTheme(){
   });
 }
 
+/* ---------------- replays (replays/index.html in a frame) ---------------- */
+// The replay page runs in a frame so the player keeps its own code and styles,
+// and stays loaded while you move around the Vault. It talks to the Vault with
+// postMessage (same site only): the Vault tells it the plan, and it asks the
+// Vault to show the plans window, pin a moment to a strat, or share a replay.
+
+var REPLAYS = window.ASV_REPLAYS || { name: 'Replays', tagline: 'Rewatch your matches round by round on the minimap', plans: {} };
+var replaysOpen = false;
+var replaysFrame = null;
+var lastPinTeamId = null;
+
+function openReplays(){
+  closeSidebarMobile();
+  flushSave();
+  unsubscribeMapDetail();
+  unsubscribeGrid();
+  selectedTeamId = null;
+  selectedMapId = null;
+  mapData = null;
+  replaysOpen = true;
+  var pane = document.getElementById('replaysPane');
+  if (!replaysFrame){
+    replaysFrame = document.createElement('iframe');
+    replaysFrame.src = 'replays/index.html?v=20261219a';
+    replaysFrame.title = REPLAYS.name;
+    replaysFrame.setAttribute('allow', 'clipboard-write');
+    pane.appendChild(replaysFrame);
+  }
+  pane.hidden = false;
+  document.querySelector('.app').classList.add('replays-mode');
+  document.getElementById('navReplays').classList.add('active');
+  renderTeamList();
+  renderTopbar();
+  try { history.replaceState(null, '', location.pathname + location.search + '#replays'); } catch(e){}
+}
+
+function leaveReplays(){
+  if (!replaysOpen) return;
+  replaysOpen = false;
+  document.getElementById('replaysPane').hidden = true;
+  document.querySelector('.app').classList.remove('replays-mode');
+  document.getElementById('navReplays').classList.remove('active');
+  try { history.replaceState(null, '', location.pathname + location.search); } catch(e){}
+}
+
+function postToReplays(msg){
+  if (replaysFrame && replaysFrame.contentWindow) replaysFrame.contentWindow.postMessage(msg, location.origin);
+}
+function sendPlanToReplays(){ postToReplays({ type: 'asv-plan', plan: currentPlan() }); }
+
+window.addEventListener('message', function(e){
+  if (e.origin !== location.origin || !replaysFrame || e.source !== replaysFrame.contentWindow) return;
+  var m = e.data || {};
+  if (m.type === 'asv-replays-ready'){ sendPlanToReplays(); syncSharedReplays(); }
+  else if (m.type === 'asv-upgrade') showPlansModal({ need: m.need === 'team' ? 'team' : 'solo', feature: String(m.feature || 'This feature') });
+  else if (m.type === 'asv-pin') showPinMomentModal(m);
+  else if (m.type === 'asv-share') showShareReplayModal(m);
+  else if (m.type === 'asv-shared-open') openSharedReplay(m.code, m.id);
+  else if (m.type === 'asv-shared-delete') deleteSharedReplay(m.code, m.id);
+});
+
+/* --- pin a replay moment to a strat, as a map diagram --- */
+
+function cleanPinSnapshot(snap){
+  var ok = function(n){ return typeof n === 'number' && isFinite(n) && n >= 0 && n <= 1; };
+  var known = {}; AGENTS.forEach(function(a){ known[a.id] = true; });
+  return {
+    strokes: (snap && Array.isArray(snap.strokes) ? snap.strokes : []).map(function(st){
+      return { color: /^#[0-9A-Fa-f]{6}$/.test(st.color) ? st.color : DRAW_COLORS[0], width: Math.max(1, Math.min(20, +st.width || 3)), mode: 'draw',
+        points: (Array.isArray(st.points) ? st.points : []).filter(function(p){ return Array.isArray(p) && ok(p[0]) && ok(p[1]); }).map(function(p){ return [p[0], p[1]]; }) };
+    }).filter(function(st){ return st.points.length; }).slice(0, 40),
+    agents: (snap && Array.isArray(snap.agents) ? snap.agents : []).filter(function(a){ return a && known[a.agent] && ok(a.x) && ok(a.y); }).slice(0, 10).map(function(a){
+      return { id: genId('agent'), agent: a.agent, side: a.side === 'defense' ? 'defense' : 'attack', x: a.x, y: a.y };
+    }),
+    abilities: [],
+    lines: []
+  };
+}
+
+function showPinMomentModal(msg){
+  if (!requirePlan(REPLAYS.plans.pin || 'solo', 'Pinning replay moments to strats')) return;
+  var m = MAPS.find(function(x){ return x.id === String(msg.mapId || ''); });
+  var root = document.getElementById('modalRoot');
+  function close(){ root.innerHTML = ''; document.removeEventListener('keydown', onKey); }
+  function onKey(e){ if (e.key === 'Escape') close(); }
+  if (!m){
+    showModal({ title: 'This map isn’t in the Vault yet', body: 'Moments from ' + String(msg.mapName || 'this map') + ' can’t be pinned until the Vault has that map.', confirmLabel: 'OK', onConfirm: function(){} });
+    return;
+  }
+  var locked = lockedTeamIds();
+  var open = teams.filter(function(t){ return locked.indexOf(t.id) === -1; });
+  if (!open.length){
+    showModal({ title: 'Add an enemy team first', body: 'A pinned moment goes on one of your enemy teams’ ' + m.name + ' strats. Add a team in the sidebar, then pin it again.', confirmLabel: 'Add a team', onConfirm: function(){ leaveReplays(); selectTeam(null); openAddTeam(); } });
+    return;
+  }
+  var snap = cleanPinSnapshot(msg.snapshot);
+  var note = String(msg.note || '').slice(0, 400);
+  var defTeam = open.find(function(t){ return t.id === lastPinTeamId; }) || open[0];
+  var teamOptions = open.map(function(t){ return '<option value="' + esc(t.id) + '">' + esc(t.name) + (t.joined ? ' (shared with you)' : '') + '</option>'; }).join('');
+  var catOptions = CATEGORIES.map(function(c){ return '<option value="' + c.key + '">' + esc(c.side.toUpperCase() + ' · ' + c.label) + '</option>'; }).join('');
+  root.innerHTML =
+    '<div class="modal-backdrop" id="pinBackdrop">' +
+      '<div class="modal snap-modal">' +
+        '<h3>Pin this moment to a strat</h3>' +
+        '<p class="pin-moment-line">' + esc(m.name) + ', round ' + esc(String(msg.round || '')) + ' at ' + esc(String(msg.clock || '')) + '. Everyone alive goes on the map with their last few seconds of movement.</p>' +
+        '<div class="snap-modal-body">' +
+          '<div class="snap-preview-wrap"><canvas id="pinPreview" aria-label="Replay moment as a map diagram"></canvas></div>' +
+          '<div class="snap-modal-form">' +
+            '<div><span class="snap-field-label">ENEMY TEAM</span><select id="pinTeam">' + teamOptions + '</select></div>' +
+            '<div><span class="snap-field-label">CATEGORY</span><select id="pinCat">' + catOptions + '</select></div>' +
+            '<div><span class="snap-field-label">STRAT</span><select id="pinEntry"></select></div>' +
+            '<label class="pin-note-row"><input type="checkbox" id="pinNote" checked> Add the round and time to the strat’s notes</label>' +
+            '<div class="snap-overwrite-warn" id="pinWarn" hidden>This strat already has a diagram — pinning will replace it.</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-actions"><button class="btn" id="pinCancel">Cancel</button><button class="btn danger" id="pinSave">Pin to strat</button></div>' +
+      '</div>' +
+    '</div>';
+  renderSnapshotCanvas(document.getElementById('pinPreview'), snap, m.minimap);
+  var teamSel = document.getElementById('pinTeam'), catSel = document.getElementById('pinCat'), entrySel = document.getElementById('pinEntry'), warn = document.getElementById('pinWarn');
+  teamSel.value = defTeam.id;
+  var data = null;
+  function loadTeam(){
+    data = normalizeMapData(m.id, backend.getRawMap(teamSel.value, m.id));
+    fillEntries();
+  }
+  function fillEntries(){
+    var entries = data.categories[catSel.value] || [];
+    entrySel.innerHTML = '<option value="__new__">+ New strat slot</option>' + entries.map(function(e, i){
+      var label = (e.title && e.title.trim()) ? e.title.trim() : ('Slot ' + (i+1) + ' (untitled)');
+      return '<option value="' + e.id + '">' + esc(label) + ((e.image || e.snapshot) ? ' 📷' : '') + '</option>';
+    }).join('');
+    showWarn();
+  }
+  function showWarn(){
+    var e = (data.categories[catSel.value] || []).find(function(x){ return x.id === entrySel.value; });
+    warn.hidden = !(e && (e.image || e.snapshot));
+  }
+  teamSel.addEventListener('change', loadTeam);
+  catSel.addEventListener('change', fillEntries);
+  entrySel.addEventListener('change', showWarn);
+  loadTeam();
+  document.getElementById('pinCancel').addEventListener('click', close);
+  document.getElementById('pinBackdrop').addEventListener('click', function(e){ if (e.target.id === 'pinBackdrop') close(); });
+  document.addEventListener('keydown', onKey);
+  document.getElementById('pinSave').addEventListener('click', function(){
+    var teamId = teamSel.value, team = teams.find(function(t){ return t.id === teamId; });
+    if (!team || isTeamLocked(teamId)){ close(); return; }
+    var arr = data.categories[catSel.value];
+    var entry = entrySel.value === '__new__' ? null : arr.find(function(e){ return e.id === entrySel.value; });
+    if (!entry){
+      entry = makeEntry();
+      entry.title = 'Round ' + (msg.round || '') + ' replay moment';
+      arr.push(entry);
+    }
+    entry.snapshot = snap;
+    entry.image = null;
+    if (document.getElementById('pinNote').checked && note) entry.notes = (entry.notes ? entry.notes.replace(/\s+$/, '') + '\n\n' : '') + note;
+    var payload = { mapId: m.id, categories: data.categories, drawing: data.drawing || {strokes:[]}, agents: data.agents || [], abilities: data.abilities || [], lines: data.lines || [], updatedAt: Date.now() };
+    pushMapToCloud(teamId, m.id, payload);
+    backend.saveMap(teamId, m.id, payload);
+    lastPinTeamId = teamId;
+    var cat = CATEGORIES.find(function(c){ return c.key === catSel.value; });
+    close();
+    postToReplays({ type: 'asv-pin-done', text: 'Pinned to ' + team.name + ' · ' + m.name + ' · ' + cat.label + (team.shareCode ? '. Your players see it in the shared book.' : '.') });
+  });
+}
+
+/* --- Team: shared replay library (Firestore, free tier) ---
+   sharedTeams/{code}/replays/{id}            the match's details
+   sharedTeams/{code}/replays/{id}/chunks/{n} the gzipped match, base64, in pieces under Firestore's 1 MB limit */
+
+var REPLAY_CHUNK_CHARS = 900000;
+var REPLAY_MAX_CHUNKS = 8;          // about 5 MB gzipped, far more than one match needs
+var REPLAY_LIBRARY_LIMIT = 60;      // per shared book, so one coach can't fill the free tier
+var sharedReplaySubs = {};          // code -> unsubscribe
+var sharedReplayItems = {};         // code -> [details]
+
+function sharedReplaysRef(code){ return sharedHeaderRef(code).collection('replays'); }
+
+function blobToBase64(blob){
+  return blob.arrayBuffer().then(function(buf){
+    var b = new Uint8Array(buf), out = '';
+    for (var i = 0; i < b.length; i += 0x8000) out += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return btoa(out);
+  });
+}
+function base64ToBlob(str){
+  var bin = atob(str), u = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new Blob([u], { type: 'application/gzip' });
+}
+
+function replayBooks(){
+  var locked = lockedTeamIds();
+  return teams.filter(function(t){ return t.shareCode && locked.indexOf(t.id) === -1; });
+}
+
+function syncSharedReplays(){
+  var books = cloudEnabled ? replayBooks() : [];
+  var codes = books.map(function(t){ return t.shareCode; });
+  Object.keys(sharedReplaySubs).forEach(function(code){
+    if (codes.indexOf(code) === -1){ sharedReplaySubs[code](); delete sharedReplaySubs[code]; delete sharedReplayItems[code]; }
+  });
+  codes.forEach(function(code){
+    if (sharedReplaySubs[code]) return;
+    sharedReplaySubs[code] = sharedReplaysRef(code).onSnapshot(function(qs){
+      sharedReplayItems[code] = qs.docs.map(function(d){ return Object.assign({ id: d.id }, d.data()); })
+        .sort(function(a, b){ return (b.savedAt || 0) - (a.savedAt || 0); });
+      postSharedReplays();
+    }, function(err){
+      console.warn('shared replays unavailable', err);
+      sharedReplayItems[code] = [];
+      postSharedReplays();
+    });
+  });
+  postSharedReplays();
+}
+
+function postSharedReplays(){
+  var groups = replayBooks().filter(function(t){ return cloudEnabled; }).map(function(t){
+    return { code: t.shareCode, team: t.name, own: !t.joined, canDelete: !t.joined && hasPlan('team'), items: sharedReplayItems[t.shareCode] || [] };
+  });
+  postToReplays({ type: 'asv-shared-list', groups: groups });
+}
+
+function showShareReplayModal(msg){
+  if (!requirePlan(REPLAYS.plans.share || 'team', 'Sharing replays with your team')) return;
+  var books = replayBooks().filter(function(t){ return !t.joined; });
+  if (!cloudEnabled || !books.length){
+    showModal({ title: 'Share a strat book first', body: 'Replays are shared through a team’s strat book, so your players see them where they already read your notes. Open an enemy team, press Share, then share this replay again.', confirmLabel: 'OK', onConfirm: function(){} });
+    return;
+  }
+  var info = msg.info || {};
+  var root = document.getElementById('modalRoot');
+  function close(){ root.innerHTML = ''; }
+  root.innerHTML =
+    '<div class="modal-backdrop" id="shrBackdrop"><div class="modal">' +
+      '<h3>Share this match with your team</h3>' +
+      '<p>' + esc((info.map || 'Match') + ' · ' + (info.score || '')) + '. Players who joined the book can watch it from their own Replays page, and it stays after Valorant deletes the file.</p>' +
+      '<ul class="share-replay-list">' + books.map(function(t, i){
+        return '<li><label><input type="radio" name="shrBook" value="' + esc(t.shareCode) + '"' + (i === 0 ? ' checked' : '') + '> ' + esc(t.name) + '</label></li>';
+      }).join('') + '</ul>' +
+      '<div class="share-status" id="shrStatus"></div>' +
+      '<div class="modal-actions"><button class="btn" id="shrCancel">Cancel</button><button class="btn danger" id="shrGo">Share</button></div>' +
+    '</div></div>';
+  document.getElementById('shrCancel').addEventListener('click', close);
+  document.getElementById('shrBackdrop').addEventListener('click', function(e){ if (e.target.id === 'shrBackdrop') close(); });
+  document.getElementById('shrGo').addEventListener('click', function(){
+    var code = (root.querySelector('input[name=shrBook]:checked') || {}).value;
+    var status = document.getElementById('shrStatus'), go = document.getElementById('shrGo');
+    if (!code || !(msg.blob instanceof Blob)) return;
+    var id = String(msg.id || '').replace(/[^a-z0-9_]/g, '').slice(0, 40);
+    if (id.length < 6){ status.textContent = 'This replay couldn’t be named for sharing.'; status.className = 'share-status error'; return; }
+    var existing = sharedReplayItems[code] || [];
+    if (existing.length >= REPLAY_LIBRARY_LIMIT && !existing.some(function(x){ return x.id === id; })){
+      status.textContent = 'This book already has ' + REPLAY_LIBRARY_LIMIT + ' shared matches. Remove an old one first.'; status.className = 'share-status error'; return;
+    }
+    go.disabled = true; status.className = 'share-status'; status.textContent = 'Uploading…';
+    blobToBase64(msg.blob).then(function(b64){
+      var n = Math.ceil(b64.length / REPLAY_CHUNK_CHARS);
+      if (n > REPLAY_MAX_CHUNKS) throw new Error('This match is too big to share (' + (msg.blob.size / 1048576).toFixed(1) + ' MB).');
+      var ref = sharedReplaysRef(code).doc(id), writes = [];
+      for (var i = 0; i < n; i++) writes.push(ref.collection('chunks').doc(String(i)).set({ d: b64.slice(i * REPLAY_CHUNK_CHARS, (i + 1) * REPLAY_CHUNK_CHARS) }));
+      return Promise.all(writes).then(function(){
+        return ref.set({ v: 1, map: String(info.map || '').slice(0, 40), score: String(info.score || '').slice(0, 20), rounds: Math.max(0, Math.min(99, info.rounds | 0)),
+          fileName: String(info.fileName || '').slice(0, 120), bytes: msg.blob.size | 0, chunks: n, savedAt: Date.now() });
+      });
+    }).then(function(){
+      close();
+      postToReplays({ type: 'asv-pin-done', text: 'Shared with ' + (books.find(function(t){ return t.shareCode === code; }) || {}).name + '.' });
+    }).catch(function(err){
+      go.disabled = false;
+      status.className = 'share-status error';
+      status.textContent = (err && /permission|insufficient/i.test(err.message || '')) ?
+        'Sharing replays isn’t switched on yet: the new Firebase rules need publishing.' : ('Couldn’t share it: ' + ((err && err.message) || 'unknown error'));
+    });
+  });
+}
+
+function openSharedReplay(code, id){
+  if (!cloudEnabled || !replayBooks().some(function(t){ return t.shareCode === code; })) return;
+  var meta = (sharedReplayItems[code] || []).find(function(x){ return x.id === id; });
+  if (!meta) return;
+  var ref = sharedReplaysRef(code).doc(id), gets = [];
+  for (var i = 0; i < Math.min(meta.chunks || 0, REPLAY_MAX_CHUNKS); i++) gets.push(ref.collection('chunks').doc(String(i)).get());
+  Promise.all(gets).then(function(snaps){
+    var b64 = snaps.map(function(s){ return (s.data() || {}).d || ''; }).join('');
+    postToReplays({ type: 'asv-shared-data', id: id, blob: base64ToBlob(b64) });
+  }).catch(function(err){
+    postToReplays({ type: 'asv-shared-data', id: id, error: (err && err.message) || 'Couldn’t download it.' });
+  });
+}
+
+function deleteSharedReplay(code, id){
+  var book = replayBooks().find(function(t){ return t.shareCode === code && !t.joined; });
+  var meta = (sharedReplayItems[code] || []).find(function(x){ return x.id === id; });
+  if (!book || !meta || !hasPlan('team')) return;
+  showModal({ title: 'Remove this shared match?', body: (meta.map || 'Match') + ' · ' + (meta.score || '') + ' will disappear for everyone in ' + book.name + '. Strats you pinned from it stay.', confirmLabel: 'Remove', danger: true, onConfirm: function(){
+    var ref = sharedReplaysRef(code).doc(id), dels = [ref.delete()];
+    for (var i = 0; i < (meta.chunks || 0); i++) dels.push(ref.collection('chunks').doc(String(i)).delete());
+    Promise.all(dels).catch(function(err){ console.warn('remove shared replay failed', err); });
+  } });
+}
+
 /* ---------------- boot ---------------- */
 
 function boot(){
@@ -5461,6 +5809,9 @@ function boot(){
   startSeatHeartbeat();
   renderTopbar();
   renderWelcome();
+  document.getElementById('navReplays').addEventListener('click', openReplays);
+  window.addEventListener('hashchange', function(){ if (location.hash === '#replays' && !replaysOpen) openReplays(); });
+  document.getElementById('navReplaysName').textContent = REPLAYS.name;
 
   backend = makeLocalBackend();
   var footer = document.getElementById('sidebarFooter');
@@ -5470,6 +5821,7 @@ function boot(){
   var didInitialCloudResume = false;
   unsubTeams = backend.subscribeTeams(function(list){
     teams = list;
+    if (replaysFrame) syncSharedReplays();
     renderTeamList();
     renderTopbar();
     if (selectedTeamId && (!teams.find(function(t){ return t.id===selectedTeamId; }) || isTeamLocked(selectedTeamId))){
@@ -5479,6 +5831,7 @@ function boot(){
       didInitialCloudResume = true;
       teams.forEach(function(t){ if (t.shareCode) startCloudSync(t.id, t.shareCode); });
       tryJoinFromUrl();
+      if (location.hash === '#replays') openReplays();
     }
   });
 

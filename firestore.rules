@@ -9,6 +9,22 @@ service cloud.firestore {
         allow list: if true;
         allow get, write: if mapId.matches('^[a-z]{2,20}$');
       }
+      // Matches shared with the book's players (Team plan). The match itself is
+      // gzipped and split into at most 8 pieces of under 1 MB each.
+      match /replays/{replayId} {
+        allow get, list, delete: if true;
+        allow create, update: if replayId.matches('^[a-z0-9_]{6,40}$')
+          && request.resource.data.keys().hasOnly(['v', 'map', 'score', 'rounds', 'fileName', 'bytes', 'chunks', 'savedAt'])
+          && request.resource.data.chunks is int
+          && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 8;
+        match /chunks/{n} {
+          allow get, list, delete: if true;
+          allow create, update: if n.matches('^[0-7]$')
+            && request.resource.data.keys().hasOnly(['d'])
+            && request.resource.data.d is string
+            && request.resource.data.d.size() <= 900000;
+        }
+      }
     }
     match /licenseSeats/{keyHash} {
       allow get: if keyHash.matches('^[0-9a-f]{64}$');

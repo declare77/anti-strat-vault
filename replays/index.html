@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replays · Anti-Strat Vault</title>
+<script>
+  // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
+  if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
+</script>
+<script src="brand.js?v=20261219a"></script>
+<link rel="stylesheet" href="style.css?v=20261219a">
+</head>
+<body class="empty">
+<header class="top">
+  <button class="btn ghost back" id="closeBtn" title="Back to the replay start page">← All replays</button>
+  <div class="matchinfo" id="matchInfo"></div>
+  <div class="actions">
+    <button class="btn ghost" id="pinBtn" title="Put everyone's position at this moment on a strat in your Vault, as a map diagram">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z"/></svg>
+      <span class="lbl">Pin moment to a strat</span></button>
+    <button class="btn ghost" id="keepBtn" hidden title="Keep this match in your Vault, so it still opens after Valorant deletes the replay file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>
+      <span class="lbl">Save to Vault</span></button>
+    <button class="btn ghost" id="shareBtn" hidden title="Share this match with the players in one of your strat books">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 7M18.5 14.5A5.5 5.5 0 0 1 21 20"/></svg>
+      <span class="lbl">Share with team</span></button>
+    <button class="btn ghost" id="saveBtn" hidden title="Download this match's minimap data as a small file you can reopen later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v3h16v-3"/></svg><span class="lbl">Download</span></button>
+    <label class="btn" title="Open another replay">
+      Open replay
+      <input type="file" id="fileInput" accept=".vrf,.json" hidden>
+    </label>
+  </div>
+</header>
+
+<!-- Landing: shown until a replay is opened -->
+<section class="landing" id="landing">
+  <div class="hero">
+    <p class="eyebrow" data-brand="name">Replays</p>
+    <h1>Rewatch your matches round by round</h1>
+    <p class="lede">Open a VALORANT replay to watch every round on the minimap: where everyone moved, their utility,
+      kills, economy and ultimates. It's read right here in your browser and never uploaded.</p>
+
+    <label class="dropzone" for="fileInput2" id="dropzone">
+      <span class="dz-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      </span>
+      <span class="dz-idle">
+        <strong>Drop a replay file here</strong>
+        <span>or <u>browse for one</u> · replay files end in .vrf</span>
+      </span>
+      <span class="dz-busy"><i class="spin" aria-hidden="true"></i><span id="dzStatus">Reading the replay…</span></span>
+      <input type="file" id="fileInput2" accept=".vrf,.json" hidden>
+    </label>
+
+    <div class="library" id="library" hidden>
+      <h2>Saved in your Vault</h2>
+      <ul class="libList" id="libList"></ul>
+    </div>
+
+    <div class="library" id="sharedBox" hidden>
+      <h2>Shared with your team</h2>
+      <div id="sharedGroups"></div>
+    </div>
+
+    <div class="find" id="find">
+      <h2>Where to find your replays</h2>
+      <ol class="steps">
+        <li><b>Download the replay in VALORANT.</b> Open <b>Career</b>, pick a match and press its replay button.
+          <span class="sub">Competitive, Unrated, Swiftplay and Premier matches have replays. Custom games don't.</span></li>
+        <li><b>Open your replays folder.</b> Press <kbd>Win</kbd> + <kbd>R</kbd>, paste this and press Enter:
+          <span class="pathbox"><code id="folderPath">%LOCALAPPDATA%\VALORANT\Saved\Demos</code><button type="button" class="copy" id="copyPath">Copy</button></span>
+          <span class="sub">It's the same folder as <code class="plain">C:\Users\<i>your name</i>\AppData\Local\VALORANT\Saved\Demos</code></span></li>
+        <li><b>Pick the newest file</b> (sort by Date modified) and drop it in the box above.</li>
+      </ol>
+      <p class="keepnote">Valorant deletes these files when an Act ends, and can't play them after a new patch.
+        <span id="keepPitch"></span></p>
+    </div>
+
+    <button class="linkbtn" id="landingSample">No replay handy? Try a sample match</button>
+  </div>
+</section>
+
+<section class="hud" id="hud">
+  <div class="hteam" id="hudA">
+    <span class="emblem"></span><span class="role"></span><span class="sc"></span>
+  </div>
+  <div class="hmid">
+    <div class="rnd" id="hudRound">ROUND 1</div>
+    <div class="timer" id="hudTimer">1:40</div>
+    <div class="phase" id="hudPhase"></div>
+  </div>
+  <div class="hnote" id="hudNote" hidden></div>
+  <div class="hteam right" id="hudB">
+    <span class="emblem"></span><span class="role"></span><span class="sc"></span>
+  </div>
+</section>
+
+<main class="layout">
+  <aside class="cards" id="cardsA"></aside>
+  <section class="stage" id="stage">
+    <canvas id="map"></canvas>
+    <ol class="feed" id="feed"></ol>
+    <div class="drop" id="drop">Drop a replay here</div>
+  </section>
+  <aside class="cards right" id="cardsB"></aside>
+</main>
+
+<footer class="controls">
+  <div class="timeline" id="timeline" tabindex="0" role="slider" aria-label="Match timeline" aria-valuemin="0">
+    <div class="chapters" id="chapters"></div>
+    <div class="tl-marks" id="tlMarks"></div>
+    <div class="playhead" id="playhead"><i></i></div>
+    <div class="tl-tip" id="tlTip" hidden></div>
+  </div>
+  <div class="transport">
+    <div class="tgroup">
+      <button class="btn icon play" id="play" title="Play / pause (space)">▶</button>
+      <button class="btn icon skip" id="back5" title="Back 5 seconds (←)">↺<small>5</small></button>
+      <span class="clock" id="clock" title="Time into the match / match length">00:00:00 / 00:00:00</span>
+      <button class="btn icon skip" id="fwd5" title="Forward 5 seconds (→)">↻<small>5</small></button>
+    </div>
+    <div class="tgroup mid">
+      <button class="btn icon flat" id="prevRound" title="Previous round ([)">⏮</button>
+      <span class="rcount" id="rcount" title="Round">1 / 1</span>
+      <button class="btn icon flat" id="nextRound" title="Next round (])">⏭</button>
+    </div>
+    <div class="tgroup end">
+      <label class="who" title="Show this player's kills, deaths and ultimates on the timeline"><span>Markers</span>
+        <select id="agentSel"><option value="">No player</option></select></label>
+      <select id="speed" title="Playback speed">
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+        <option value="4">4×</option>
+        <option value="8">8×</option>
+      </select>
+      <div class="toggles">
+        <label class="tog"><input type="checkbox" id="optTrails" checked><span>Trails</span></label>
+        <label class="tog"><input type="checkbox" id="optNames"><span>Names</span></label>
+        <label class="tog"><input type="checkbox" id="optCones" checked><span>Vision</span></label>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/main.js?v=20261219a"></script>
+</body>
+</html>
