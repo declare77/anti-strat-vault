@@ -475,3 +475,31 @@ select{min-height:36px;font-size:13px}
 }
 /* Guns show as their picture only (no name), which fits on phone cards too. */
 @media (max-width:600px){.card .row3 .gun{display:flex}.card .gun img{height:1.15em;max-width:4.2em}}
+
+/* ---------- Unfolded foldables and upright tablets: cards back on both sides ----------
+   Wider than a phone but in the compact range above: one team's cards down each side of the
+   map, filling the height. The round-only timeline and compact controls stay. */
+@media (min-width:701px) and (max-width:900px), (min-width:701px) and (orientation:portrait) and (max-width:1100px){
+.layout{--side:clamp(176px,24vw,250px);--m:min(calc(100vw - 2 * var(--side) - 24px),calc(100dvh - 50px - 48px - 128px - 16px));
+grid-template-columns:var(--side) minmax(0,1fr) var(--side);grid-template-rows:minmax(0,1fr);align-content:stretch;
+overflow:hidden;gap:8px;padding:8px}
+.cards{grid-row:1;overflow-y:auto;overscroll-behavior:contain;gap:6px}
+.cards:not(.right){grid-column:1}
+.cards.right{grid-column:3}
+.stage{grid-column:2;grid-row:1;position:relative;top:auto;height:100%;box-shadow:none;max-height:none}
+.card{flex:1 1 0;min-height:76px;max-height:150px;font-size:12.5px}
+.card .por{aspect-ratio:auto;width:3.2em;align-self:stretch}
+.card .info{padding:.4em .5em;gap:.3em}
+.card .ult{padding:0 .35em}
+.card .ult svg{width:2.5em;height:2.5em}
+.card .ult .un{display:none}
+.card .bar{display:none}
+.card .row3 .gun{display:flex}
+.card .gun img{height:1.15em;max-width:4.2em}
+}
+/* Upright tablets have the height for HP bars and the ult counter. */
+@media (min-width:701px) and (max-width:1100px) and (orientation:portrait) and (min-height:900px){
+.card{font-size:13.5px}
+.card .bar{display:block}
+.card .ult .un{display:block}
+}
