@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219q";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219r";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -397,7 +397,7 @@ const ART = [
   { agent: "Phoenix", name: "Hot Hands", code: "Phoenix", re: /Molotov|Fire/, img: "phoenix-hot-hands", r: 400 },
   { agent: "Gekko", name: "Mosh Pit", code: "AggroBot|Aggrobot", re: /ExplodeyPatch|Mosh/, img: "gekko-mosh-pit", r: 620 },
   { agent: "KAY/O", name: "FRAG/ment", code: "Grenadier", re: /Frag|Molly|Pulse/, img: "kayo-frag-ment", r: 400 },
-  { agent: "Miks", name: "Waveform", code: null, re: /Waveform/, img: "miks-waveform", r: 472 },
+  { agent: "Miks", name: "Waveform", code: "Iris", re: /Iris_E_Smoke|Waveform/, img: "miks-waveform", r: 472 },
   { agent: "Reyna", name: "Leer", code: "Vampire", re: /Nearsight/, img: "reyna-leer", r: 150, eye: true },
   { agent: "Fade", name: "Haunt", code: "BountyHunter", re: /LoSReveal|Haunt/, img: "fade-haunt", r: 150, eye: true, reveal: 3000 },
   { agent: "Sage", name: "Barrier Orb", code: "Thorne", re: /Wall/, img: "sage-barrier-orb", len: 1040, wall: true },
@@ -410,7 +410,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219q` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219r` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges

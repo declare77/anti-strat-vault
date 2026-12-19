@@ -8,13 +8,14 @@
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
 </script>
-<script src="brand.js?v=20261219q"></script>
-<link rel="stylesheet" href="style.css?v=20261219q">
+<script src="brand.js?v=20261219r"></script>
+<link rel="stylesheet" href="style.css?v=20261219r">
 </head>
 <body class="empty">
 <header class="top">
-  <button class="btn ghost vaultbtn" id="vaultBtn" hidden title="Open the Stratbook menu: your enemy teams, plan and backups">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Stratbook</span></button>
+  <button class="btn ghost vaultbtn" id="vaultBtn" hidden title="Open the Stratbook menu: your enemy teams, plan and backups" aria-label="Stratbook menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Menu</span></button>
+  <button class="btn ghost stratbookbtn" id="stratbookBtn" hidden title="Leave Replay Room and go back to your strats">← Stratbook</button>
   <button class="btn ghost back" id="closeBtn" title="Back to the replay start page">← All replays</button>
   <div class="matchinfo" id="matchInfo"></div>
   <div class="actions">
@@ -148,6 +149,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/main.js?v=20261219q"></script>
+<script type="module" src="js/main.js?v=20261219r"></script>
 </body>
 </html>

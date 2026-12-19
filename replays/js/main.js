@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219q";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219q";
-import { makeRenderer } from "./render.js?v=20261219q";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219q";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219q";
-import * as Lib from "./library.js?v=20261219q";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219r";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219r";
+import { makeRenderer } from "./render.js?v=20261219r";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219r";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219r";
+import * as Lib from "./library.js?v=20261219r";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -61,6 +61,7 @@ async function load(raw) {
   S.replay = r; S.view = view; S.playing = false;
   // First replay: swap the landing page for the viewer, then size the map to its new box.
   document.body.classList.remove("empty");
+  tellStratbook(true);
   renderer.resize();
   agentIcons([...new Set(r.players.map(p => p.agent))]).then(icons => { S.view.icons = icons; buildRoster(); });
   spikeIcon().then(img => { if (img && S.replay === r) S.view.spike = img; });
@@ -511,7 +512,10 @@ let plan = "free";
 const can = feature => RANK[plan] >= RANK[BRAND.plans?.[feature] || "free"];
 const toVault = msg => { if (window.parent !== window) window.parent.postMessage(msg, location.origin); };
 // Inside the Vault, the Vault's sidebar is a drawer over Replay Room; this button opens and closes it.
-if (window.parent !== window) { $("vaultBtn").hidden = false; $("vaultBtn").onclick = () => toVault({ type: "asv-sidebar" }); }
+if (window.parent !== window) {
+  $("vaultBtn").hidden = false; $("vaultBtn").onclick = () => toVault({ type: "asv-sidebar" });
+  $("stratbookBtn").hidden = false; $("stratbookBtn").onclick = () => toVault({ type: "asv-stratbook" });
+}
 const FEATURE_TEXT = { save: "Keeping replays in your Stratbook", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
 const askUpgrade = feature => toVault({ type: "asv-upgrade", need: BRAND.plans?.[feature] || "solo", feature: FEATURE_TEXT[feature] || "This feature" });
 for (const el of document.querySelectorAll("[data-brand=name]")) el.textContent = BRAND.name;
@@ -557,6 +561,7 @@ $("copyPath").onclick = async () => {
 $("closeBtn").onclick = () => {
   S.playing = false; S.replay = null; S.raw = null; $("toast").hidden = true;
   document.body.classList.add("empty");
+  tellStratbook(false);
   $("matchInfo").textContent = "";
   renderLibrary();
 };
@@ -741,3 +746,9 @@ $("shareBtn").onclick = async () => {
 applyPlan();
 
 requestAnimationFrame(t => { S.last = t; frame(t); });
+
+// Inside the Stratbook: tell it whether a match is open, so it shows its sidebar next to
+// the start page and folds the sidebar away (a drawer) while a match plays.
+function tellStratbook(viewing) {
+  if (window.parent !== window) window.parent.postMessage({ type: "asv-replays-view", viewing }, location.origin);
+}
