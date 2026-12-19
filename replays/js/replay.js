@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219k";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219l";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -407,7 +407,25 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219k` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219l` } : null);
+}
+// Cypher's Trapwire comes as its two anchors, placed together on the two walls. Two of Cypher's
+// objects of the same kind placed within half a second of each other and at most 15 m apart
+// are one trapwire: the map draws the wire between them with one Trapwire icon, not two cages.
+export function trapPair(replay, p) {
+  if (p._pair !== undefined) return p._pair;
+  p._pair = null;
+  const ab = placedAbility(replay, p);
+  if (ab.agent !== "Cypher" && !/gumshoe/i.test(p.code || "")) return null;
+  for (const q of replay.placed || []) {
+    if (q === p || q.cls !== p.cls || q.by !== p.by || Math.abs(q.t0 - p.t0) > 0.5) continue;
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d < 60 || d > 1500) continue;
+    const lead = p.t0 < q.t0 || (p.t0 === q.t0 && (p.x < q.x || (p.x === q.x && p.y < q.y)));
+    p._pair = { mate: q, lead }; q._pair = { mate: p, lead: !lead };
+    break;
+  }
+  return p._pair;
 }
 // Sage's wall comes as one object per segment: the segments laid together, in order along the wall.
 export function wallGroup(replay, p) {

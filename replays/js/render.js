@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219k";
-import { ARENA } from "./sample.js?v=20261219k";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair } from "./replay.js?v=20261219l";
+import { ARENA } from "./sample.js?v=20261219l";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -200,6 +200,23 @@ export function makeRenderer(canvas) {
           g.addColorStop(0, "#3ccf5e88"); g.addColorStop(0.8, "#3ccf5e70"); g.addColorStop(1, "#3ccf5e00");
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, cur, 0, 7); ctx.fill();
         }
+        continue;
+      }
+      const pair = !pit && trapPair(replay, p);
+      if (pair) { // Cypher's Trapwire: the wire between its two anchors, one icon in the middle
+        const [x2, y2] = px(pair.mate.x, pair.mate.y);
+        if (pass === 0) {
+          if (pair.lead) { ctx.strokeStyle = col + "dd"; ctx.lineWidth = 0.0035 * S; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke(); }
+          ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 0.0035 * S, 0, 7); ctx.fill(); // this anchor
+          continue;
+        }
+        if (!pair.lead) continue;
+        const ic = view.icons?.[ab.agent || "Cypher"], tw = ic?.abil?.trapwire, im = icon(tw?.src, tw?.alt), d = 0.0081 * S;
+        const mx = (x + x2) / 2, my = (y + y2) / 2;
+        ctx.fillStyle = "#0f1419d9"; ctx.strokeStyle = col; ctx.lineWidth = 0.0025 * S;
+        ctx.beginPath(); ctx.arc(mx, my, d, 0, 7); ctx.fill(); ctx.stroke();
+        if (im) ctx.drawImage(im, mx - d * 0.72, my - d * 0.72, d * 1.44, d * 1.44);
         continue;
       }
       const artImg = art && icon(art.src);

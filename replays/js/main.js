@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP } from "./replay.js?v=20261219k";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219k";
-import { makeRenderer } from "./render.js?v=20261219k";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219k";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219k";
-import * as Lib from "./library.js?v=20261219k";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair } from "./replay.js?v=20261219l";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219l";
+import { makeRenderer } from "./render.js?v=20261219l";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219l";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219l";
+import * as Lib from "./library.js?v=20261219l";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -641,6 +641,13 @@ function momentSnapshot() {
       addLine(UV(o.x - Math.cos(a) * h, o.y - Math.sin(a) * h), UV(o.x + Math.cos(a) * h, o.y + Math.sin(a) * h));
     }
     if (st.kind === "viperwall") continue; // Viper's wall goes on the strat as its line only, no icon
+    const pair = trapPair(R, o);
+    if (pair) { // Cypher's Trapwire: one line between its anchors and one Trapwire icon in the middle
+      if (!pair.lead) continue;
+      const a = UV(o.x, o.y), b = UV(pair.mate.x, pair.mate.y); addLine(a, b);
+      if (a && b) abilities.push({ id: `ability_${abilities.length}`, agent: "cypher", key: "C", x: r4((a[0] + b[0]) / 2), y: r4((a[1] + b[1]) / 2) });
+      continue;
+    }
     const letter = (o.folder.match(/^Ability_(\w)/) || [])[1] || (o.cls.match(/_([CQEX4])_/) || [])[1];
     const known = !ab.ult && ab.name && S.view.icons?.[ab.agent]?.abil?.[squash(ab.name)]?.key;
     const key = ab.ult ? "X" : known || (letter === "4" ? "C" : /^[CQE]$/.test(letter || "") ? letter : null);
