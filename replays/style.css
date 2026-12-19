@@ -56,6 +56,7 @@ body.busy .dz-busy{display:flex}
 .spin{width:16px;height:16px;border-radius:50%;border:2px solid #ffffff2b;border-top-color:var(--accent);animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .where{margin:14px 0 36px;color:var(--faint);font-size:12.5px}
+.riot-legal{margin:32px auto 0;max-width:560px;color:var(--faint);font-size:11px;line-height:1.5;opacity:.85}
 .feats{list-style:none;margin:0 0 28px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:left}
 .feats li{padding:14px 16px;border-radius:var(--radius);background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
 .feats b{font-size:13px;font-weight:600}
