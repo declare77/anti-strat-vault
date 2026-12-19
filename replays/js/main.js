@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219u";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219u";
-import { makeRenderer } from "./render.js?v=20261219u";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219u";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219u";
-import * as Lib from "./library.js?v=20261219u";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219v";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219v";
+import { makeRenderer } from "./render.js?v=20261219v";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219v";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219v";
+import * as Lib from "./library.js?v=20261219v";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -69,7 +69,11 @@ async function load(raw) {
   $("matchInfo").textContent = `${r.map.name} · ${r.rounds.length} rounds · ${r.players.length} players` +
     (r.source === "sample" ? " · sample data" : "");
   S.sel = ""; buildAgentPicker(); buildTimeline(); buildRoster();
-  S.round = null; seekTime(r.rounds[0].start);
+  // Open on the first moment anyone is on the map: the very start of round 1 can be empty.
+  const r0 = r.rounds[0].start;
+  let t0 = r0;
+  for (let t = r0; t < r0 + 15; t += 0.25) if (r.players.some(p => stateAt(r, p.id, t))) { t0 = t; break; }
+  S.round = null; seekTime(t0);
 }
 
 // The whole match on one bar: the bar runs from round 1's start to the last round's end.
