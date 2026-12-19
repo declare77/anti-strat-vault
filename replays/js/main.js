@@ -1,10 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt } from "./replay.js?v=20261219b";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219b";
-import { sampleMatch } from "./sample.js?v=20261219b";
-import { makeRenderer } from "./render.js?v=20261219b";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219b";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219b";
-import * as Lib from "./library.js?v=20261219b";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt } from "./replay.js?v=20261219c";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219c";
+import { sampleMatch } from "./sample.js?v=20261219c";
+import { makeRenderer } from "./render.js?v=20261219c";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219c";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219c";
+import * as Lib from "./library.js?v=20261219c";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -143,12 +143,12 @@ function buildAgentPicker() {
 function pickPlayer(id) { S.sel = id || ""; $("agentSel").value = S.sel; buildMarks(); }
 
 // Ult orb: the ultimate's icon inside a ring of one dash per point; filled dashes are points earned.
-function ultOrb(cost, icon) {
+function ultOrb(cost, icon, alt) {
   const r = 44, C = 2 * Math.PI * r, gap = cost > 1 ? 7 : 0, seg = C / cost - gap;
   const dashes = Array.from({ length: cost }, (_, i) =>
     `<circle class="d" data-i="${i}" r="${r}" cx="50" cy="50" transform="rotate(-90 50 50)" stroke-dasharray="${seg.toFixed(2)} ${(C - seg).toFixed(2)}" stroke-dashoffset="${(-i * C / cost - gap / 2).toFixed(2)}"/>`).join("");
   return `<svg viewBox="0 0 100 100">${dashes}<circle class="core" r="33" cx="50" cy="50"/>` +
-    (icon ? `<image crossorigin="anonymous" href="${icon}" x="28" y="28" width="44" height="44"/>` : `<text x="50" y="57" text-anchor="middle">X</text>`) +
+    (icon ? `<image href="${icon}"${alt ? ` data-alt="${alt}"` : ""} x="28" y="28" width="44" height="44"/>` : `<text x="50" y="57" text-anchor="middle">X</text>`) +
     `</svg><span class="un"></span>`;
 }
 
@@ -165,7 +165,7 @@ function buildRoster() {
         <div class="hpline"><div class="bar"><i></i></div><span class="hp"></span><span class="arm" hidden>${ARMOR_ICON}<b></b></span></div>
         <div class="row3"><span class="gun"><img alt="" hidden><span class="gn"></span><span class="st"></span></span><span class="cr" hidden title="Credits">${CREDIT_ICON}<b></b></span></div>
         <div class="abil"></div></div>
-        <div class="ult" title="Ultimate points">${ultOrb(ULT_COST[p.agent] || 8, ic?.ult)}</div>`;
+        <div class="ult" title="Ultimate points">${ultOrb(ULT_COST[p.agent] || 8, ic?.ult, ic?.ultAlt)}</div>`;
       if (!ic) c.querySelector(".ini").textContent = p.agent.slice(0, 2);
       buildAbilities(c.querySelector(".abil"), p, ic);
       c.querySelector(".nm").textContent = p.name;
@@ -189,7 +189,7 @@ function buildAbilities(el, p, ic) {
   el.hidden = !slots.length;
   for (const { s, i, art } of slots) {
     const ab = document.createElement("span"); ab.className = "ab"; ab.dataset.i = i;
-    ab.innerHTML = `<span class="ic">${art ? `<img crossorigin="anonymous" src="${art.src}" alt="">` : `<span class="lt"></span>`}<b class="cdn"></b></span><span class="pips"></span>`;
+    ab.innerHTML = `<span class="ic">${art ? `<img src="${art.src}"${art.alt ? ` data-alt="${art.alt}"` : ""} alt="">` : `<span class="lt"></span>`}<b class="cdn"></b></span><span class="pips"></span>`;
     if (!art) ab.querySelector(".lt").textContent = s.name.slice(0, 2);
     el.appendChild(ab);
   }
@@ -499,6 +499,14 @@ window.addEventListener("drop", e => {
 });
 
 // Nothing loads until someone opens a replay (or asks for the sample) from the landing page.
+// A card icon that fails to load tries its other copy once (the Vault's own file, then the icon CDN).
+document.addEventListener("error", e => {
+  const el = e.target;
+  if (!(el instanceof Element) || !el.dataset || !el.dataset.alt) return;
+  const alt = el.dataset.alt; delete el.dataset.alt;
+  if (el.tagName.toLowerCase() === "image") el.setAttribute("href", alt); else el.src = alt;
+}, true);
+
 // ---------- Inside the Vault: plans, saved replays and pinning moments ----------
 const BRAND = window.ASV_REPLAYS || { name: "Replays", plans: {} };
 const RANK = { free: 0, solo: 1, team: 2 }, PLAN_NAME = { free: "Free", solo: "Solo", team: "Team" };

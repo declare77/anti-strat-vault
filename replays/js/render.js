@@ -1,19 +1,20 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219b";
-import { ARENA } from "./sample.js?v=20261219b";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219c";
+import { ARENA } from "./sample.js?v=20261219c";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
   let S = 800;
   // Ability icons drawn on the map, loaded once each.
   const imgs = new Map();
-  const icon = src => {
+  const icon = (src, alt) => {
     if (!src) return null;
     let im = imgs.get(src);
     if (!im) {
       im = new Image(); im.crossOrigin = "anonymous";
-      // The cards show the same pictures as plain <img>s; if the browser hands this CORS request
-      // that copy and refuses it (seen with Chamber's icons), ask again under a fresh address.
-      im.onerror = () => { if (!im.retried) { im.retried = true; im.src = src + (src.includes("?") ? "&" : "?") + "map=1"; } };
+      // If this copy fails (no copy in the Vault yet, or the browser hands this CORS request a cached
+      // plain copy, seen with Chamber's icons), try the other copy, then a fresh address once.
+      const tries = [alt, (alt || src) + ((alt || src).includes("?") ? "&" : "?") + "map=1"].filter(Boolean);
+      im.onerror = () => { const next = tries.shift(); if (next) im.src = next; };
       im.src = src; imgs.set(src, im);
     }
     return im.complete && im.naturalWidth ? im : null;
@@ -214,8 +215,9 @@ export function makeRenderer(canvas) {
       }
       if (st.kind === "pulse" || st.kind === "burst") continue;
       // Icon in a small team-coloured disc.
-      const ic = view.icons?.[ab.agent], src = ab.ult ? ic?.ult : ab.name && ic?.abil?.[sq(ab.name)]?.src;
-      const im = icon(src), d = (pos.moving ? 0.015 : 0.013) * S;
+      const ic = view.icons?.[ab.agent], ar = !ab.ult && ab.name && ic?.abil?.[sq(ab.name)];
+      const src = ab.ult ? ic?.ult : ar?.src, alt = ab.ult ? ic?.ultAlt : ar?.alt;
+      const im = icon(src, alt), d = (pos.moving ? 0.015 : 0.013) * S;
       if (pos.moving && pos.yaw != null) { // which way a drone faces: a small pointer on its disc
         const P2 = (x2, y2) => px(pos.x + x2, pos.y + y2), a = pos.yaw * Math.PI / 180, L = 1;
         const [fx, fy] = P2(Math.cos(a) * L, Math.sin(a) * L), ang = Math.atan2(fy - y, fx - x);

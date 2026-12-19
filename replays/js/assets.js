@@ -34,6 +34,9 @@ export async function findMap(key) {
   };
 }
 
+const LOCAL = new URL("../../Abilities/", import.meta.url).href;
+const localFolder = name => { const q = String(name || "").toLowerCase().replace(/[^a-z]/g, ""); return q.charAt(0).toUpperCase() + q.slice(1); };
+
 export const squash = x => String(x || "").toLowerCase().replace(/[^a-z]/g, "");
 
 export async function agentIcons(names) {
@@ -47,8 +50,12 @@ export async function agentIcons(names) {
       const ultIcon = (a.abilities || []).find(x => x.slot === "Ultimate")?.displayIcon || null;
       // Basic and signature abilities by name, with their key (Grenade = C, Ability1 = Q, Ability2 = E).
       const KEY = { Grenade: "C", Ability1: "Q", Ability2: "E" }, abil = {};
-      for (const x of a.abilities || []) if (KEY[x.slot]) abil[squash(x.displayName)] = { src: x.displayIcon, key: KEY[x.slot], name: x.displayName };
-      if (img) out[n] = { img, src: a.displayIconSmall, ult: ultIcon, abil };
+      // The Vault keeps its own copy of every ability icon (Abilities/<Agent>/<C|Q|E|X>.png) on this site,
+      // so they show even when a browser extension or a cached copy blocks the icon CDN. The CDN
+      // picture stays as the fallback (alt) for agents the Vault has no copy of yet.
+      const base = LOCAL + localFolder(a.displayName) + "/";
+      for (const x of a.abilities || []) if (KEY[x.slot]) abil[squash(x.displayName)] = { src: base + KEY[x.slot] + ".png", alt: x.displayIcon, key: KEY[x.slot], name: x.displayName };
+      if (img) out[n] = { img, src: a.displayIconSmall, ult: ultIcon ? base + "X.png" : null, ultAlt: ultIcon, abil };
     }
   }));
   return out;
