@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219n";
-import { ARENA } from "./sample.js?v=20261219n";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261219o";
+import { ARENA } from "./sample.js?v=20261219o";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -175,6 +175,12 @@ export function makeRenderer(canvas) {
     // The sample arena is in map fractions; game sizes are scaled to it (about 80 m across).
     const G = replay.source === "sample" ? 1 / 8000 : 1;
     const unit = (x, y, r) => { const [a, b] = px(x, y), [c, d] = px(x + r * G, y); return Math.hypot(c - a, d - b); };
+    // Viper's orb while it's switched off: a hollow green ring the size of its cloud.
+    for (const o of orbsOff(replay, round, time)) {
+      const [x, y] = px(o.x, o.y), r = Math.max(unit(o.x, o.y, 450), 0.008 * S);
+      ctx.strokeStyle = "#4fe885cc"; ctx.lineWidth = 0.003 * S; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+    }
     const onMap = placedAt(replay, round, time);
     for (const pass of [0, 1]) for (const p of onMap) {
       const ab = placedAbility(replay, p), pit = ab.ult && (ab.agent === "Viper" || /pandemic/i.test(p.code || ""));

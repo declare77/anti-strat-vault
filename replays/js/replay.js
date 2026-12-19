@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219n";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219o";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -407,7 +407,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219n` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219o` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges
@@ -482,6 +482,23 @@ export function brokenAt(p) {
   let had = false, t = Infinity;
   for (const [ts, v] of p.life || []) { if (v > 0) had = true; else if (had) { t = ts; break; } }
   return (p._brk = t);
+}
+// Viper's Poison Cloud: the replay has an object only while the cloud is up (one per time she
+// turns it on). Between two clouds at the same spot, and after her last one until the round
+// ends, the orb is lying there switched off. Where the next cloud is somewhere else she picked
+// it up, at a moment the replay doesn't show, so nothing is drawn for that gap.
+export function orbsOff(replay, round, time) {
+  const zones = (replay.placed || []).filter(p => p.code === "Pandemic" && /_4_Smoke/.test(p.cls) && p.t0 >= round.start - 0.5 && p.t0 <= round.end);
+  const out = [];
+  for (const z of zones) {
+    const end = z.t1 ?? round.end;
+    if (end >= time || time > round.end) continue; // still up, or not yet
+    const next = zones.find(n => n !== z && n.t0 > z.t0 && (!z.by || !n.by || n.by === z.by));
+    if (next && next.t0 <= time) continue; // a later cloud has taken over
+    if (next && Math.hypot(next.x - z.x, next.y - z.y) > 300) continue; // picked up and moved
+    out.push({ x: z.x, y: z.y, by: z.by });
+  }
+  return out;
 }
 // What's on the ground at `time` in this round: started this round, not yet gone.
 export function placedAt(replay, round, time) {
