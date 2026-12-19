@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Replays · Anti-Strat Vault</title>
+<title>Replay Room · ValoStratbook</title>
 <script>
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
@@ -13,17 +13,17 @@
 </head>
 <body class="empty">
 <header class="top">
-  <button class="btn ghost vaultbtn" id="vaultBtn" hidden title="Open the Vault menu: your enemy teams, plan and backups">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Vault</span></button>
+  <button class="btn ghost vaultbtn" id="vaultBtn" hidden title="Open the Stratbook menu: your enemy teams, plan and backups">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Stratbook</span></button>
   <button class="btn ghost back" id="closeBtn" title="Back to the replay start page">← All replays</button>
   <div class="matchinfo" id="matchInfo"></div>
   <div class="actions">
-    <button class="btn ghost" id="pinBtn" title="Put everyone's position at this moment on a strat in your Vault, as a map diagram">
+    <button class="btn ghost" id="pinBtn" title="Put everyone's position at this moment on a strat in your Stratbook, as a map diagram">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z"/></svg>
       <span class="lbl">Pin moment to a strat</span></button>
-    <button class="btn ghost" id="keepBtn" hidden title="Keep this match in your Vault, so it still opens after Valorant deletes the replay file">
+    <button class="btn ghost" id="keepBtn" hidden title="Keep this match in your Stratbook, so it still opens after Valorant deletes the replay file">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>
-      <span class="lbl">Save to Vault</span></button>
+      <span class="lbl">Save to Stratbook</span></button>
     <button class="btn ghost" id="shareBtn" hidden title="Share this match with the players in one of your strat books">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 7M18.5 14.5A5.5 5.5 0 0 1 21 20"/></svg>
       <span class="lbl">Share with team</span></button>
@@ -56,7 +56,7 @@
     </label>
 
     <div class="library" id="library" hidden>
-      <h2>Saved in your Vault</h2>
+      <h2>Saved in your Stratbook</h2>
       <ul class="libList" id="libList"></ul>
     </div>
 
@@ -79,7 +79,7 @@
         <span id="keepPitch"></span></p>
     </div>
 
-    <p class="riot-legal"><span data-brand="name">Replays</span> is part of Anti-Strat Vault. Anti-Strat Vault isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+    <p class="riot-legal"><span data-brand="name">Replays</span> is part of ValoStratbook. ValoStratbook isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
   </div>
 </section>
 

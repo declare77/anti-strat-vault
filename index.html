@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script src="move.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anti-Strat Vault</title>
+<title>ValoStratbook · Valorant anti-strats and replays</title>
+<meta name="description" content="ValoStratbook: map-by-map anti-strat notes on the teams you face, plus a free Replay Room that plays your VALORANT replays round by round on the minimap.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="favicon-16.png" type="image/png" sizes="16x16">
@@ -1550,7 +1552,7 @@ body{font-size:15px;}
     <div class="brand">
       <div>
         <span class="kicker">// COACH TOOLS</span>
-        <span class="title">Anti-Strat<br>Vault</span>
+        <span class="title">Valo<br>Stratbook</span>
       </div>
       <button class="theme-toggle" id="themeToggle" title="Switch to light theme" aria-label="Switch to light theme">
         <svg class="icon-sun" width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3.4" stroke="currentColor" stroke-width="1.4"/><path d="M8 .8v2M8 13.2v2M15.2 8h-2M2.8 8h-2M13.1 2.9l-1.4 1.4M4.3 11.7l-1.4 1.4M13.1 13.1l-1.4-1.4M4.3 4.3L2.9 2.9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
@@ -1594,17 +1596,17 @@ body{font-size:15px;}
     <div class="backup-status" id="backupStatus"></div>
     <div class="contact-row" id="contactRow">
       <span class="contact-label">Contact</span>
-      <a class="contact-link" id="contactX" href="https://x.com/AntiStratVault" target="_blank" rel="noopener" title="Follow @AntiStratVault on X" aria-label="Anti-Strat Vault on X">
+      <a class="contact-link" id="contactX" href="https://x.com/AntiStratVault" target="_blank" rel="noopener" title="Follow @AntiStratVault on X" aria-label="ValoStratbook on X">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
       </a>
-      <a class="contact-link" id="contactEmail" href="mailto:antistratvault@gmail.com" title="Email antistratvault@gmail.com" aria-label="Email Anti-Strat Vault">
+      <a class="contact-link" id="contactEmail" href="mailto:antistratvault@gmail.com" title="Email antistratvault@gmail.com" aria-label="Email ValoStratbook">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2"/><path d="M3 6l9 7 9-7"/></svg>
       </a>
       <button type="button" class="contact-link" id="contactDiscord" data-discord="declare7" title="Discord: declare7 (click to copy)" aria-label="Copy Discord username declare7">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.009c.12.1.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
       </button>
     </div>
-    <p class="riot-legal">Anti-Strat Vault isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+    <p class="riot-legal">ValoStratbook isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
   </aside>
 
   <main class="main">
@@ -3924,13 +3926,14 @@ var SEAT_TOUCH_MS = 60 * 60 * 1000;                 // refresh last-used at most
 var SHARED_SEAT_HEARTBEAT_MS = 30 * 60 * 1000;      // keep a public seat alive while the tab is open
 var SEATS_COLLECTION = 'licenseSeats';
 var SEAT_TIMEOUT_MS = 8000;                         // give up on the seat store after this and let the key work
-var ALLOWED_HOSTS = ['declare77.github.io', 'localhost', '127.0.0.1'];
+var ALLOWED_HOSTS = ['valostratbook.pages.dev', 'declare77.github.io', 'localhost', '127.0.0.1'];
 
 var PLAN_RANK = { free: 0, solo: 1, team: 2 };
 var PLAN_LABEL = { free: 'Free', solo: 'Solo', team: 'Team' };
 
 function hostAllowed(){
-  return ALLOWED_HOSTS.indexOf(location.hostname) !== -1;
+  // Cloudflare preview builds live at <id>.valostratbook.pages.dev.
+  return ALLOWED_HOSTS.indexOf(location.hostname) !== -1 || /\.valostratbook\.pages\.dev$/.test(location.hostname);
 }
 
 // A key activated as "public or shared computer" lives in sessionStorage,
@@ -4375,7 +4378,7 @@ function showPlansModal(reason){
 
 function showHostBlocked(){
   document.body.innerHTML =
-    '<div class="host-blocked"><h1>Anti-Strat Vault</h1>' +
+    '<div class="host-blocked"><h1>ValoStratbook</h1>' +
     '<p>This copy of the app isn’t available here. Open it at its official address instead.</p></div>';
 }
 
@@ -4793,7 +4796,7 @@ function renderTopbar(){
   parts.push('<button class="sidebar-toggle-btn" id="sidebarToggle" aria-label="Open menu" title="Open menu">' +
     '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M1.5 4h13M1.5 8h13M1.5 12h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
   '</button>');
-  parts.push('<button class="crumb' + (!selectedTeamId && !replaysOpen ? ' current' : '') + '" data-nav="home">Vault</button>');
+  parts.push('<button class="crumb' + (!selectedTeamId && !replaysOpen ? ' current' : '') + '" data-nav="home">Stratbook</button>');
   if (replaysOpen){
     parts.push('<span class="crumb-sep">/</span>');
     parts.push('<button class="crumb current" data-nav="replays">' + esc(REPLAYS.name) + '</button>');
@@ -5423,7 +5426,7 @@ function setupBackup(){
     }
     var leftOut = lockedIds.length ? ' Your ' + lockedIds.length + ' locked team' + (lockedIds.length===1?' was':'s were') + ' left out.' : '';
     var json = JSON.stringify({ app: 'anti-strat-vault', version: 1, exportedAt: Date.now(), data: snapshot }, null, 2);
-    var filename = 'anti-strat-vault-' + todayStamp() + '.json';
+    var filename = 'valostratbook-' + todayStamp() + '.json';
     var useDownloads = window.claude && typeof window.claude.use === 'function';
     var dlPromise = useDownloads ? window.claude.use('downloads') : Promise.resolve(null);
 
@@ -5456,7 +5459,7 @@ function setupBackup(){
       catch(e){ setStatus('That file isn’t valid — couldn’t read it as JSON.', 'error'); return; }
       var payload = (parsed && parsed.data && typeof parsed.data === 'object') ? parsed.data : parsed;
       if (!payload || typeof payload !== 'object' || (!payload.teams && !payload.maps)){
-        setStatus('That doesn’t look like an Anti-Strat Vault export.', 'error');
+        setStatus('That doesn’t look like a ValoStratbook export.', 'error');
         return;
       }
       var teamCount = payload.teams ? Object.keys(payload.teams).length : 0;
@@ -5605,7 +5608,7 @@ function showPinMomentModal(msg){
   function close(){ root.innerHTML = ''; document.removeEventListener('keydown', onKey); }
   function onKey(e){ if (e.key === 'Escape') close(); }
   if (!m){
-    showModal({ title: 'This map isn’t in the Vault yet', body: 'Moments from ' + String(msg.mapName || 'this map') + ' can’t be pinned until the Vault has that map.', confirmLabel: 'OK', onConfirm: function(){} });
+    showModal({ title: 'This map isn’t in your Stratbook yet', body: 'Moments from ' + String(msg.mapName || 'this map') + ' can’t be pinned until your Stratbook has that map.', confirmLabel: 'OK', onConfirm: function(){} });
     return;
   }
   var locked = lockedTeamIds();
@@ -5827,6 +5830,8 @@ function deleteSharedReplay(code, id){
 /* ---------------- boot ---------------- */
 
 function boot(){
+  // move.js may be carrying saved data over from the old address; start once it's done.
+  if (window.__vsbHold){ window.__vsbResume = boot; return; }
   if (!hostAllowed()){ showHostBlocked(); return; }
   setupTheme();
   renderPlanBadge();

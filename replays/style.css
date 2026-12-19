@@ -261,7 +261,7 @@ select:hover{border-color:#ffffff33}
 @media (max-width:480px){.brand>span:not(.mark){display:none}.matchinfo{display:none}.top{justify-content:space-between}}
 body.empty.busy .toast{display:none}
 
-/* ---------- Anti-Strat Vault look ---------- */
+/* ---------- ValoStratbook look ---------- */
 .hero h1,.find h2,.library h2,.hteam .sc,.hmid .timer{font-family:var(--display)}
 .hero h1{font-weight:700;letter-spacing:.01em;text-transform:uppercase;font-size:clamp(30px,4.4vw,44px)}
 .eyebrow{font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.2em}

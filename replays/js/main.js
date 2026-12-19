@@ -512,7 +512,7 @@ const can = feature => RANK[plan] >= RANK[BRAND.plans?.[feature] || "free"];
 const toVault = msg => { if (window.parent !== window) window.parent.postMessage(msg, location.origin); };
 // Inside the Vault, the Vault's sidebar is a drawer over Replay Room; this button opens and closes it.
 if (window.parent !== window) { $("vaultBtn").hidden = false; $("vaultBtn").onclick = () => toVault({ type: "asv-sidebar" }); }
-const FEATURE_TEXT = { save: "Keeping replays in your Vault", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
+const FEATURE_TEXT = { save: "Keeping replays in your Stratbook", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
 const askUpgrade = feature => toVault({ type: "asv-upgrade", need: BRAND.plans?.[feature] || "solo", feature: FEATURE_TEXT[feature] || "This feature" });
 for (const el of document.querySelectorAll("[data-brand=name]")) el.textContent = BRAND.name;
 
@@ -522,9 +522,9 @@ function applyPlan() {
   $("pinBtn").classList.toggle("locked", !can("pin"));
   $("shareBtn").classList.toggle("locked", !can("share"));
   const pitch = $("keepPitch");
-  if (can("save")) pitch.textContent = "Press Save to Vault while you watch a match to keep it here.";
+  if (can("save")) pitch.textContent = "Press Save to Stratbook while you watch a match to keep it here.";
   else {
-    pitch.innerHTML = `${PLAN_NAME[BRAND.plans.save]} and Team keep a copy in your Vault. <button type="button" id="seePlans">See plans</button>`;
+    pitch.innerHTML = `${PLAN_NAME[BRAND.plans.save]} and Team keep a copy in your Stratbook. <button type="button" id="seePlans">See plans</button>`;
     $("seePlans").onclick = () => askUpgrade("save");
   }
   renderLibrary();
@@ -592,7 +592,7 @@ async function renderLibrary() {
 function refreshKeep() {
   const b = $("keepBtn");
   b.classList.toggle("done", !!S.kept);
-  b.querySelector(".lbl").textContent = S.kept ? "Saved in Vault" : "Save to Vault";
+  b.querySelector(".lbl").textContent = S.kept ? "Saved in Stratbook" : "Save to Stratbook";
   if (S.raw && !S.kept) Lib.has(S.raw).then(h => { if (h && S.raw) { S.kept = true; refreshKeep(); } }).catch(() => {});
 }
 
@@ -603,7 +603,7 @@ $("keepBtn").onclick = async () => {
   try {
     const meta = await Lib.save(S.raw, { map: R.map.name, rounds: R.rounds.length, score: `${sc.A}–${sc.B}`, fileName: S.raw.fileName || "" });
     S.kept = true; refreshKeep();
-    toast(`Saved in your Vault (${(meta.bytes / 1048576).toFixed(1)} MB in this browser). It opens from the replay start page.`);
+    toast(`Saved in your Stratbook (${(meta.bytes / 1048576).toFixed(1)} MB in this browser). It opens from the replay start page.`);
   } catch (err) { toast(`Couldn't save this match: ${err.message}`, 8000); }
 };
 
@@ -668,8 +668,8 @@ $("pinBtn").onclick = () => {
   if (!S.replay) return;
   if (!can("pin")) { askUpgrade("pin"); return; }
   const R = S.replay, r = S.round;
-  if (R.source === "sample") { toast("The sample match is on a made-up map, so its moments can't go on a Vault strat. Open one of your replays to pin a moment."); return; }
-  if (!S.view.toUV) { toast("This replay's map couldn't be matched to a Vault map, so its moments can't be pinned."); return; }
+  if (R.source === "sample") { toast("The sample match is on a made-up map, so its moments can't go on a Stratbook strat. Open one of your replays to pin a moment."); return; }
+  if (!S.view.toUV) { toast("This replay's map couldn't be matched to a Stratbook map, so its moments can't be pinned."); return; }
   S.playing = false;
   const sc = score(R, r.index), atk = r.attackers, def = atk === "A" ? "B" : "A";
   const phase = PHASE_NAME[phaseAt(S.time)];
