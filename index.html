@@ -5206,6 +5206,8 @@ function unsubscribeMapDetail(){
 
 function openAddTeam(){
   if (ownTeams().length >= 1 && !requirePlan('solo', 'More than one enemy team')) return;
+  // On phones the add box lives in the sidebar, which is a closed drawer there: open it first.
+  if (window.matchMedia('(max-width: 820px)').matches) openSidebarMobile();
   var row = document.getElementById('addTeamRow');
   row.style.display = 'flex';
   var input = document.getElementById('addTeamInput');
@@ -5551,7 +5553,7 @@ function openReplays(){
   var pane = document.getElementById('replaysPane');
   if (!replaysFrame){
     replaysFrame = document.createElement('iframe');
-    replaysFrame.src = 'replays/index.html?v=20261219r';
+    replaysFrame.src = 'replays/index.html?v=20261219s';
     replaysFrame.title = REPLAYS.name;
     replaysFrame.setAttribute('allow', 'clipboard-write');
     pane.appendChild(replaysFrame);

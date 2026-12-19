@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219r";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219r";
-import { makeRenderer } from "./render.js?v=20261219r";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219r";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219r";
-import * as Lib from "./library.js?v=20261219r";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261219s";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219s";
+import { makeRenderer } from "./render.js?v=20261219s";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219s";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219s";
+import * as Lib from "./library.js?v=20261219s";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -73,8 +73,12 @@ async function load(raw) {
 }
 
 // The whole match on one bar: the bar runs from round 1's start to the last round's end.
+// On phones and tablets held upright the bar shows only the current round (the round buttons
+// move between rounds), so a short bar can still be dragged to the second.
+const ROUND_BAR = window.matchMedia("(max-width: 900px), (orientation: portrait) and (max-width: 1100px)");
 const span = () => { const R = S.replay; return [R.rounds[0].start, R.duration]; };
-const pct = t => { const [a, b] = span(); return `${((t - a) / (b - a) * 100).toFixed(3)}%`; };
+const barSpan = () => (ROUND_BAR.matches && S.round ? [S.round.start, S.round.end] : span());
+const pct = t => { const [a, b] = barSpan(); return `${((t - a) / (b - a) * 100).toFixed(3)}%`; };
 const where = t => { const r = roundAt(S.replay, t); return `Round ${r.index + 1} · ${fmt(t - r.start)}`; };
 const PHASE_NAME = { buy: "Buy Phase", combat: "Live Round", spike: "Spike Planted", over: "Round Over" };
 const phaseAt = t => { const r = roundAt(S.replay, t); return roundClock(S.replay, r, t).phase; };
@@ -83,6 +87,7 @@ const phaseAt = t => { const r = roundAt(S.replay, t); return roundClock(S.repla
 function buildTimeline() {
   const R = S.replay, el = $("chapters"); el.innerHTML = "";
   for (const r of R.rounds) {
+    if (ROUND_BAR.matches && S.round && r !== S.round) continue; // the round bar: this round only
     const b = document.createElement("b"), wr = r.winner ? roleOf(r, r.winner) : "";
     b.style.left = pct(r.start); b.style.width = `calc(${pct(r.end)} - ${pct(r.start)} - 3px)`;
     if (wr) b.style.setProperty("--w", `var(--${wr})`);
@@ -98,6 +103,7 @@ function buildTimeline() {
     b.appendChild(buy);
     el.appendChild(b);
   }
+  $("timeline").classList.toggle("round", ROUND_BAR.matches);
   $("timeline").setAttribute("aria-valuemax", Math.round(span()[1] - span()[0]));
   buildMarks();
 }
@@ -105,7 +111,9 @@ function buildTimeline() {
 // Markers for the picked player, drawn lowest first: deaths, kills, ultimates, then side swaps.
 function buildMarks() {
   const R = S.replay, el = $("tlMarks"); el.innerHTML = "";
+  const [b0, b1] = barSpan();
   const add = (cls, t, title, html = "") => {
+    if (t < b0 || t > b1) return document.createElement("span"); // off this bar
     const m = document.createElement("span"); m.className = cls; m.style.left = pct(t); m.title = title; m.innerHTML = html;
     el.appendChild(m); return m;
   };
@@ -249,6 +257,7 @@ function jumpRound(i) {
 
 function enterRound(r) {
   S.round = r;
+  if (ROUND_BAR.matches) buildTimeline(); // the bar is this round's: lay it out again
   // Rounds already played read a shade lighter, like the in-game scrubber.
   for (const b of $("chapters").children) {
     b.classList.toggle("on", +b.dataset.i === r.index);
@@ -273,7 +282,7 @@ function updateUI() {
   const r = S.round, R = S.replay, [m0, m1] = span();
   $("playhead").style.left = pct(S.time);
   // Played part of the current round's block.
-  const on = $("chapters").children[r.index]?.firstChild;
+  const on = $("chapters").querySelector(`[data-i="${r.index}"]`)?.firstChild;
   if (on) on.style.width = `${Math.min(100, (S.time - r.start) / (r.end - r.start) * 100).toFixed(2)}%`;
   const ck = `<b>${hms(S.time - m0)}</b> / ${hms(m1 - m0)}`;
   if ($("clock").innerHTML !== ck) $("clock").innerHTML = ck;
@@ -415,7 +424,7 @@ $("optCones").onchange = e => (opts.cones = e.target.checked);
 
 // Click or drag anywhere on the timeline to seek; hover shows the round and time there.
 const tl = $("timeline"), tip = $("tlTip");
-const timeAtX = x => { const b = tl.getBoundingClientRect(), [a, z] = span(); return a + Math.max(0, Math.min(1, (x - b.left) / (b.width || 1))) * (z - a); };
+const timeAtX = x => { const b = tl.getBoundingClientRect(), [a, z] = barSpan(); return a + Math.max(0, Math.min(1, (x - b.left) / (b.width || 1))) * (z - a); };
 tl.addEventListener("pointerdown", e => {
   if (!S.replay || e.button > 0) return;
   tl.setPointerCapture?.(e.pointerId); tl.dataset.drag = "1"; seekTime(timeAtX(e.clientX)); e.preventDefault(); tl.focus();
@@ -438,8 +447,8 @@ window.addEventListener("keydown", e => {
   else if (e.key === "ArrowLeft") { e.preventDefault(); step(-5); }
   else if (e.key === "]") jumpRound(S.round.index + 1);
   else if (e.key === "[") prevRound();
-  else if (e.target === tl && e.key === "Home") seekTime(span()[0]);
-  else if (e.target === tl && e.key === "End") seekTime(span()[1]);
+  else if (e.target === tl && e.key === "Home") seekTime(barSpan()[0]);
+  else if (e.target === tl && e.key === "End") seekTime(Math.min(barSpan()[1], span()[1]));
 });
 
 // Files
@@ -752,3 +761,6 @@ requestAnimationFrame(t => { S.last = t; frame(t); });
 function tellStratbook(viewing) {
   if (window.parent !== window) window.parent.postMessage({ type: "asv-replays-view", viewing }, location.origin);
 }
+
+// Turning a tablet (or resizing a window) between the whole-match bar and the round bar.
+ROUND_BAR.addEventListener?.("change", () => { if (S.replay) { buildTimeline(); const r = S.round; S.round = null; enterRound(r); } });
