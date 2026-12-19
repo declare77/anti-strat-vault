@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261219p";
-import { ARENA } from "./sample.js?v=20261219p";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261219q";
+import { ARENA } from "./sample.js?v=20261219q";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -304,8 +304,14 @@ export function makeRenderer(canvas) {
       if (pass === 0) { // areas first, so every icon sits on top
         const r = unit(p.x, p.y, st.r);
         if (st.kind === "smoke") {
-          ctx.fillStyle = "#c9d2dcb8"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+          // Fade in while it forms and out as it ends, where the style gives those times (Cyber Cage).
+          let k = 1;
+          if (st.grow) k = Math.min(k, Math.max(0, age / st.grow));
+          if (st.fade && p.t1 != null) k = Math.min(k, Math.max(0, (p.t1 - time) / st.fade));
+          ctx.globalAlpha = k;
+          ctx.fillStyle = "#c9d2dcb8"; ctx.beginPath(); ctx.arc(x, y, r * (st.grow ? 0.6 + 0.4 * k : 1), 0, 7); ctx.fill();
           ctx.strokeStyle = col; ctx.lineWidth = 0.003 * S; ctx.stroke();
+          ctx.globalAlpha = 1;
         } else if (st.kind === "area") {
           ctx.fillStyle = /Slow/.test(p.cls) ? "#7fd3ff55" : /Decay/.test(p.cls) ? "#d38bff55" : "#ff8a3d66";
           ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
@@ -328,7 +334,7 @@ export function makeRenderer(canvas) {
         }
         continue;
       }
-      if (st.kind === "pulse" || st.kind === "burst") continue;
+      if (st.kind === "pulse" || st.kind === "burst" || st.noIcon) continue;
       // Icon in a small team-coloured disc.
       const abName = cypherName(replay, p, ab.name), ic = view.icons?.[ab.agent], ar = !ab.ult && abName && ic?.abil?.[sq(abName)];
       const src = ab.ult ? ic?.ult : ar?.src, alt = ab.ult ? ic?.ultAlt : ar?.alt;

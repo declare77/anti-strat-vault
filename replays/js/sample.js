@@ -1,4 +1,4 @@
-import { ABILITIES } from "./agents-data.js?v=20261219p";
+import { ABILITIES } from "./agents-data.js?v=20261219q";
 // Deterministic sample match on a made-up arena, in minimap (uv) space.
 // Lets the player be built and tested before the .vrf parser runs in the browser.
 

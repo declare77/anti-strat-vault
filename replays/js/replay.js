@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219p";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261219q";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -346,6 +346,9 @@ export function abilitiesAt(replay, id, time) {
 // ---- Placed abilities on the map -------------------------------------------------------
 // Sizes are in game units (1 m = 100). They are typical sizes, not read from the replay.
 const PLACED_STYLE = [
+  // Cypher's Cyber Cage once popped: the replay's cage zone, drawn as its smoke and no icon.
+  // 3.72 m radius and 7.25 s (0.75 s forming, 0.5 s fading) per the official Valorant wiki.
+  [/Zone_Gumshoe_Q_Cage/, { kind: "smoke", r: 372, grow: 0.75, fade: 0.5, noIcon: true }],
   [/SmokeScreen/, { kind: "viperwall", r: 6000 }], // Viper's Toxic Screen: up to 60 m long
   [/SonarPing/, { kind: "pulse", r: 3000 }],
   [/SonarBolt/, { kind: "recon", r: 3000 }], // Sova's Recon Bolt: reveals within 30 m, two scans
@@ -407,7 +410,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219p` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261219q` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges
@@ -440,6 +443,14 @@ export function trapPair(replay, p) {
   if (p._pair !== undefined) return p._pair;
   p._pair = null;
   if (p.path || !isCypher(replay, p)) return null;
+  // The replay names the two ends of a Trapwire: GameObject_Gumshoe_4_TripWire and
+  // ..._TripWire_SecondWire, placed at the same moment. Pair those by name, however short the wire.
+  if (/TripWire/i.test(p.cls)) {
+    const second = /SecondWire/i.test(p.cls);
+    const q = (replay.placed || []).find(q => q !== p && !q._pair && /TripWire/i.test(q.cls) && /SecondWire/i.test(q.cls) !== second &&
+      q.by === p.by && Math.abs(q.t0 - p.t0) <= 0.3);
+    if (q) { p._pair = { mate: q, lead: !second }; q._pair = { mate: p, lead: second }; return p._pair; }
+  }
   const dp = dropOf(replay, p), kp = keyOf(p);
   const mates = (replay.placed || []).filter(q => {
     if (q === p || q.path || Math.abs(q.t0 - p.t0) > 3 || !isCypher(replay, q)) return false;

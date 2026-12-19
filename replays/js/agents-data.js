@@ -92,7 +92,7 @@ export const ABILITIES = {
   Miks: [A("M-pulse", 2), A("Harmonize"), A("Waveform", 2)],
   // Sentinels
   Sage: [A("Barrier Orb"), A("Slow Orb", 2), A("Healing Orb", 1, "timer", { cd: 45 })],
-  Cypher: [A("Trapwire", 2), A("Cyber Cage", 2), A("Spycam", 1, "conditional_timer", { cd: 45, cdShort: 15 })],
+  Cypher: [A("Trapwire", 2, "none", { cls: "Gumshoe_4_TripWire" }), A("Cyber Cage", 2, "none", { cls: "Gumshoe_Q_Cage" }), A("Spycam", 1, "conditional_timer", { cls: "Gumshoe_E_Camera", cd: 45, cdShort: 15 })],
   Killjoy: [A("Nanoswarm", 2), A("Alarmbot"), A("Turret", 1, "conditional_timer", { cd: 45, cdShort: 20 })],
   Chamber: [A("Trademark", 1, "none", { cls: "Deadeye_4_Trap" }), A("Headhunter", 8, "none", { cls: "Deadeye_Q_Pistol" }),
     A("Rendezvous", 1, "timer", { cd: 30, cls: "Deadeye_E_Teleporter" })],
