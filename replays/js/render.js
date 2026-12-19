@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219h";
-import { ARENA } from "./sample.js?v=20261219h";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP } from "./replay.js?v=20261219i";
+import { ARENA } from "./sample.js?v=20261219i";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -101,7 +101,7 @@ export function makeRenderer(canvas) {
 
   function resize() {
     const box = canvas.parentElement.getBoundingClientRect();
-    const css = Math.max(200, Math.floor(Math.min(box.width, box.height) - 8));
+    const css = Math.max(200, Math.floor(Math.min(box.width, box.height)));
     const dpr = window.devicePixelRatio || 1;
     canvas.style.width = canvas.style.height = css + "px";
     canvas.width = canvas.height = Math.floor(css * dpr);
@@ -428,6 +428,7 @@ export function makeRenderer(canvas) {
   }
 
   window.addEventListener("resize", resize);
+  if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(canvas.parentElement);
   resize();
   return { draw, resize };
 }

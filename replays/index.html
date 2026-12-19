@@ -8,11 +8,13 @@
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
 </script>
-<script src="brand.js?v=20261219h"></script>
-<link rel="stylesheet" href="style.css?v=20261219h">
+<script src="brand.js?v=20261219i"></script>
+<link rel="stylesheet" href="style.css?v=20261219i">
 </head>
 <body class="empty">
 <header class="top">
+  <button class="btn ghost vaultbtn" id="vaultBtn" hidden title="Open the Vault menu: your enemy teams, plan and backups">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Vault</span></button>
   <button class="btn ghost back" id="closeBtn" title="Back to the replay start page">← All replays</button>
   <div class="matchinfo" id="matchInfo"></div>
   <div class="actions">
@@ -145,6 +147,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/main.js?v=20261219h"></script>
+<script type="module" src="js/main.js?v=20261219i"></script>
 </body>
 </html>

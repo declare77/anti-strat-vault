@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP } from "./replay.js?v=20261219h";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219h";
-import { makeRenderer } from "./render.js?v=20261219h";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219h";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261219h";
-import * as Lib from "./library.js?v=20261219h";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP } from "./replay.js?v=20261219i";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261219i";
+import { makeRenderer } from "./render.js?v=20261219i";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261219i";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261219i";
+import * as Lib from "./library.js?v=20261219i";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -510,6 +510,8 @@ const RANK = { free: 0, solo: 1, team: 2 }, PLAN_NAME = { free: "Free", solo: "S
 let plan = "free";
 const can = feature => RANK[plan] >= RANK[BRAND.plans?.[feature] || "free"];
 const toVault = msg => { if (window.parent !== window) window.parent.postMessage(msg, location.origin); };
+// Inside the Vault, the Vault's sidebar is a drawer over Replay Room; this button opens and closes it.
+if (window.parent !== window) { $("vaultBtn").hidden = false; $("vaultBtn").onclick = () => toVault({ type: "asv-sidebar" }); }
 const FEATURE_TEXT = { save: "Keeping replays in your Vault", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
 const askUpgrade = feature => toVault({ type: "asv-upgrade", need: BRAND.plans?.[feature] || "solo", feature: FEATURE_TEXT[feature] || "This feature" });
 for (const el of document.querySelectorAll("[data-brand=name]")) el.textContent = BRAND.name;

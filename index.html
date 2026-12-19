@@ -1499,14 +1499,23 @@ body{font-size:15px;}
 .replays-pane iframe{flex:1; width:100%; border:0; display:block; background:#0F1923;}
 .app.replays-mode .main{height:100vh; overflow:hidden;}
 .app.replays-mode .content{display:none;}
-/* Replay Room needs the room for its map: on desktop the Vault's sidebar gets narrower
-   and its top bar (just the Vault / Replay Room crumb) steps aside while it's open. */
+/* Replay Room gives the whole width to the replay: on desktop the Vault's sidebar becomes a
+   drawer, closed by default, that slides over the left side when opened (the Vault button in
+   Replay Room's top bar), and the top bar (just the Vault / Replay Room crumb) steps aside. */
 @media (min-width:821px){
-  .app.replays-mode{grid-template-columns:216px 1fr;}
+  .app.replays-mode{grid-template-columns:1fr;}
   .app.replays-mode .topbar{display:none;}
-  .app.replays-mode .brand{padding:0 14px 16px;}
-  .app.replays-mode .brand .title{font-size:21px;}
-  .app.replays-mode .sidebar-section-label{padding:0 14px;}
+  .app.replays-mode .sidebar{
+    position:fixed; top:0; left:0; bottom:0; z-index:90; width:288px; min-height:100vh;
+    border-right:1px solid var(--border); box-shadow:4px 0 28px rgba(0,0,0,.45);
+    transform:translateX(-100%); transition:transform .22s ease; overflow-y:auto;
+  }
+  .app.replays-mode.sidebar-open .sidebar{transform:translateX(0);}
+  .app.replays-mode .sidebar-backdrop{
+    display:block; position:fixed; inset:0; z-index:80; background:rgba(6,10,14,.55);
+    opacity:0; pointer-events:none; transition:opacity .2s ease;
+  }
+  .app.replays-mode.sidebar-open .sidebar-backdrop{opacity:1; pointer-events:auto;}
 }
 .welcome-replays{display:flex; align-items:center; gap:18px; margin:30px 0 0; padding:18px 20px; border-radius:10px;
   border:1px solid var(--border-strong); background:var(--bg-card); max-width:720px;}
@@ -1606,7 +1615,7 @@ body{font-size:15px;}
 <div id="modalRoot"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="asvBlueprint" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0.043 0.06 0.09 0.30 0.55"/><feFuncG type="table" tableValues="0.078 0.19 0.29 0.62 0.92"/><feFuncB type="table" tableValues="0.114 0.24 0.33 0.66 0.95"/></feComponentTransfer></filter></svg>
 
-<script src="replays/brand.js?v=20261219h"></script>
+<script src="replays/brand.js?v=20261219i"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
@@ -5525,7 +5534,7 @@ function openReplays(){
   var pane = document.getElementById('replaysPane');
   if (!replaysFrame){
     replaysFrame = document.createElement('iframe');
-    replaysFrame.src = 'replays/index.html?v=20261219h';
+    replaysFrame.src = 'replays/index.html?v=20261219i';
     replaysFrame.title = REPLAYS.name;
     replaysFrame.setAttribute('allow', 'clipboard-write');
     pane.appendChild(replaysFrame);
@@ -5557,6 +5566,7 @@ window.addEventListener('message', function(e){
   var m = e.data || {};
   if (m.type === 'asv-replays-ready'){ sendPlanToReplays(); syncSharedReplays(); }
   else if (m.type === 'asv-upgrade') showPlansModal({ need: m.need === 'team' ? 'team' : 'solo', feature: String(m.feature || 'This feature') });
+  else if (m.type === 'asv-sidebar') document.querySelector('.app').classList.toggle('sidebar-open');
   else if (m.type === 'asv-pin') showPinMomentModal(m);
   else if (m.type === 'asv-share') showShareReplayModal(m);
   else if (m.type === 'asv-shared-open') openSharedReplay(m.code, m.id);
