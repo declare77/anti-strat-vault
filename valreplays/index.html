@@ -7,12 +7,13 @@
 <meta name="description" content="Drop in a VALORANT replay and watch every round on the minimap: positions, utility, kills, economy and ultimates. Free, in your browser, nothing uploaded. Part of ValoStratbook.">
 <meta property="og:title" content="ValReplays · See why you lost that round">
 <meta property="og:description" content="Watch your VALORANT replays round by round on the minimap. Free, in your browser, nothing uploaded.">
-<meta property="og:image" content="https://valreplays.pages.dev/share.jpg">
+<meta property="og:image" content="https://valreplays.pages.dev/share.jpg?v=2">
 <meta property="og:url" content="https://valreplays.pages.dev/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@AntiStratVault">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -26,7 +27,7 @@ a{color:inherit}
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
 nav{display:flex;align-items:center;justify-content:space-between;padding:26px 0}
 .brand{display:flex;align-items:center;gap:14px;text-decoration:none}
-.mark{width:42px;height:42px;border-radius:7px;background:#0F1923;border:2px solid var(--text);display:flex;align-items:center;justify-content:center;font:30px/1 Anton;color:var(--red);padding-top:2px}
+.mark{width:42px;height:42px;display:block;flex:none}
 .bname{font:600 18px 'IBM Plex Mono';letter-spacing:.2em}
 .bsub{font:500 12px 'IBM Plex Mono';letter-spacing:.2em;color:var(--teal);margin-top:2px}
 .navlinks{display:flex;gap:22px;align-items:center;font-size:15px;color:var(--dim)}
@@ -73,7 +74,7 @@ footer a{color:var(--dim)}
 <body>
 <div class="wrap">
   <nav>
-    <a class="brand" href="./"><div class="mark">V</div><div><div class="bname">VALREPLAYS</div><div class="bsub">BY VALO STRATBOOK</div></div></a>
+    <a class="brand" href="./"><img class="mark" src="favicon.svg?v=2" alt="" width="42" height="42"><div><div class="bname">VALREPLAYS</div><div class="bsub">BY VALO STRATBOOK</div></div></a>
     <div class="navlinks">
       <a class="hide" href="#how">How it works</a>
       <a class="hide" href="#plans">Plans</a>
