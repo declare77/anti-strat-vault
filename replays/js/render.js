@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261219z";
-import { ARENA } from "./sample.js?v=20261219z";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220a";
+import { ARENA } from "./sample.js?v=20261220a";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -104,13 +104,31 @@ export function makeRenderer(canvas) {
   // ---- Vision cones ----------------------------------------------------------------------
   // Like the in-game map, a cone stops where the agent can't see: rays go out across the
   // minimap's floor and each one ends at the first wall (or map edge) it meets. Uses the same
-  // floor mask as Viper's Pit, so it can't tell floors apart where the map stacks them, and
-  // smokes don't block it. Returns false (plain wedge) until the minimap copy has loaded.
+  // floor mask as Viper's Pit, so it can't tell floors apart where the map stacks them.
+  // Smokes and Viper's wall block it too. Returns false (plain wedge) until the minimap copy has loaded.
   const CONE_L = 0.11, CONE_HALF = 0.5, CONE_RAYS = 56;
-  function traceCone(mapName, x, y, ang) {
+  function traceCone(mapName, x, y, ang, sight) {
     const walk = floorMask(mapName); if (!walk) return false;
     const k = MW / S, u0 = x * k, v0 = y * k, L = CONE_L * MW, step = 0.5;
-    const free = (u, v) => { const i = u | 0, j = v | 0; return i >= 0 && j >= 0 && i < MW && j < MW && walk[j * MW + i]; };
+    // Smokes and wall lines near enough to matter. Sight ends where a ray goes into a smoke,
+    // or, for an agent standing inside one, where it comes out (they see only the smoke).
+    const reach = CONE_L * S;
+    const circles = (sight?.circles || []).filter(([cx, cy, r]) => Math.hypot(cx - x, cy - y) < reach + r);
+    const walls = (sight?.walls || []).filter(([ax, ay, bx, by]) => Math.min(Math.hypot(ax - x, ay - y), Math.hypot(bx - x, by - y)) < reach + Math.hypot(bx - ax, by - ay));
+    const inSmoke = (cx, cy) => circles.map(([a, b, r]) => (cx - a) ** 2 + (cy - b) ** 2 < r * r);
+    const start = inSmoke(x, y);
+    const nearWall = (cx, cy) => walls.some(([ax, ay, bx, by, w]) => {
+      const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(cx - ax - dx * t, cy - ay - dy * t) < w;
+    });
+    const startWall = walls.length ? nearWall(x, y) : false;
+    const blocked = (u, v) => {
+      if (!circles.length && !walls.length) return false;
+      const cx = u / k, cy = v / k;
+      if (circles.length) { const now = inSmoke(cx, cy); for (let i = 0; i < now.length; i++) if (now[i] !== start[i]) return true; }
+      return !startWall && walls.length > 0 && nearWall(cx, cy);
+    };
+    const free = (u, v) => { const i = u | 0, j = v | 0; return i >= 0 && j >= 0 && i < MW && j < MW && walk[j * MW + i] && !blocked(u, v); };
     ctx.moveTo(x, y);
     for (let r = 0; r <= CONE_RAYS; r++) {
       const a = ang - CONE_HALF + (2 * CONE_HALF * r) / CONE_RAYS, dx = Math.cos(a), dy = Math.sin(a);
@@ -178,11 +196,14 @@ export function makeRenderer(canvas) {
     else if (replay.source === "sample") drawArena();
     else drawGrid(); // real map whose minimap image didn't load
 
+    // What blocks sight for the vision cones (canvas pixels): smoke circles and Viper's wall lines.
+    const sight = { circles: [], walls: [] };
     // Utility
     for (const u of replay.utility) {
       if (time < u.t0 || time > u.t1) continue;
       const [x, y] = px(u.x, u.y), r = (u.r || 0.03) * S;
       if (u.kind === "smoke") {
+        sight.circles.push([x, y, r]);
         ctx.fillStyle = "#c9d2dccc"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
         ctx.strokeStyle = COL[u.team]; ctx.lineWidth = 0.004 * S; ctx.stroke();
       } else if (u.kind === "molly") {
@@ -212,6 +233,11 @@ export function makeRenderer(canvas) {
       const ab = placedAbility(replay, p), pit = ab.ult && (ab.agent === "Viper" || /pandemic/i.test(p.code || ""));
       const st = pit ? { kind: "icon", r: 0 } : placedStyle(p), art = pit ? null : placedArt(replay, p), pos = placedPos(p, time);
       const [x, y] = px(pos.x, pos.y), col = ab.team ? COL[ab.team] : "#ffffff", age = time - p.t0;
+      if (pass === 0 && st.kind === "smoke") {
+        // Blocks sight once it has formed (Cyber Cage grows in; most smokes are up as they land).
+        const k = st.grow ? Math.min(1, Math.max(0, age / st.grow)) : 1;
+        if (k > 0.5) sight.circles.push([x, y, unit(p.x, p.y, st.r) * (st.grow ? 0.6 + 0.4 * k : 1)]);
+      }
       if (pass === 0 && pos.moving) {
         // Moving pawns (drones, Wingman, Prowler): the last 3 s of their path as a faint trail.
         ctx.strokeStyle = col + "66"; ctx.lineWidth = 0.003 * S; ctx.setLineDash([0.004 * S, 0.004 * S]); ctx.beginPath();
@@ -261,6 +287,7 @@ export function makeRenderer(canvas) {
           const a = p.yaw * Math.PI / 180, L = Math.min(1, age / 1.2) * st.r * G;
           lines = [[[x, y], px(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L)]];
         }
+        for (const line of lines) for (let i = 1; i < line.length; i++) sight.walls.push([...line[i - 1], ...line[i], Math.max(unit(p.x, p.y, 60), 0.003 * S)]);
         ctx.lineCap = "round"; ctx.lineJoin = "round";
         for (const [w, c] of [[Math.max(unit(p.x, p.y, 120), 0.009 * S), "#36d16a55"], [Math.max(unit(p.x, p.y, 45), 0.0045 * S), "#4fe885ee"]]) {
           ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
@@ -423,7 +450,7 @@ export function makeRenderer(canvas) {
         const g = ctx.createRadialGradient(x, y, R, x, y, CONE_L * S);
         g.addColorStop(0, c + "55"); g.addColorStop(1, c + "00");
         ctx.fillStyle = g; ctx.beginPath();
-        if (!(replay.source !== "sample" && traceCone(replay.map?.name, x, y, ang))) { ctx.moveTo(x, y); ctx.arc(x, y, CONE_L * S, ang - CONE_HALF, ang + CONE_HALF); ctx.closePath(); }
+        if (!(replay.source !== "sample" && traceCone(replay.map?.name, x, y, ang, sight))) { ctx.moveTo(x, y); ctx.arc(x, y, CONE_L * S, ang - CONE_HALF, ang + CONE_HALF); ctx.closePath(); }
         ctx.fill();
       }
     }
