@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261219y";
-import { ARENA } from "./sample.js?v=20261219y";
+import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261219z";
+import { ARENA } from "./sample.js?v=20261219z";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -98,6 +98,32 @@ export function makeRenderer(canvas) {
     g.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(cnv, f.x0 / MW * S, f.y0 / MW * S, bw / MW * S, bh / MW * S);
+    return true;
+  }
+
+  // ---- Vision cones ----------------------------------------------------------------------
+  // Like the in-game map, a cone stops where the agent can't see: rays go out across the
+  // minimap's floor and each one ends at the first wall (or map edge) it meets. Uses the same
+  // floor mask as Viper's Pit, so it can't tell floors apart where the map stacks them, and
+  // smokes don't block it. Returns false (plain wedge) until the minimap copy has loaded.
+  const CONE_L = 0.11, CONE_HALF = 0.5, CONE_RAYS = 56;
+  function traceCone(mapName, x, y, ang) {
+    const walk = floorMask(mapName); if (!walk) return false;
+    const k = MW / S, u0 = x * k, v0 = y * k, L = CONE_L * MW, step = 0.5;
+    const free = (u, v) => { const i = u | 0, j = v | 0; return i >= 0 && j >= 0 && i < MW && j < MW && walk[j * MW + i]; };
+    ctx.moveTo(x, y);
+    for (let r = 0; r <= CONE_RAYS; r++) {
+      const a = ang - CONE_HALF + (2 * CONE_HALF * r) / CONE_RAYS, dx = Math.cos(a), dy = Math.sin(a);
+      let d = 0, started = false;
+      // Standing right against a wall line puts the agent on a "wall" pixel: walk out of it first.
+      for (; d < L; d += step) {
+        const ok = free(u0 + dx * d, v0 + dy * d);
+        if (ok) started = true; else if (started || d > 4) break;
+      }
+      d = Math.min(d, L);
+      ctx.lineTo(x + dx * d / k, y + dy * d / k);
+    }
+    ctx.closePath();
     return true;
   }
 
@@ -394,9 +420,11 @@ export function makeRenderer(canvas) {
         tr.forEach((s, i) => { const [a, b] = px(s.x, s.y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke();
       }
       if (opts.cones) {
-        const g = ctx.createRadialGradient(x, y, R, x, y, 0.11 * S);
+        const g = ctx.createRadialGradient(x, y, R, x, y, CONE_L * S);
         g.addColorStop(0, c + "55"); g.addColorStop(1, c + "00");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 0.11 * S, ang - 0.5, ang + 0.5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath();
+        if (!(replay.source !== "sample" && traceCone(replay.map?.name, x, y, ang))) { ctx.moveTo(x, y); ctx.arc(x, y, CONE_L * S, ang - CONE_HALF, ang + CONE_HALF); ctx.closePath(); }
+        ctx.fill();
       }
     }
     for (const { x, y, c, R, ang } of alive) {
