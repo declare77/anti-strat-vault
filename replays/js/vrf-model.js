@@ -1,4 +1,4 @@
-import { isSidearm } from "./agents-data.js?v=20261220i";
+import { isSidearm } from "./agents-data.js?v=20261220j";
 // Turns the WASM parser's raw extraction (wasm/src/lib.rs) into replay schema v1.
 // Pure functions only, so it runs in the worker and in Node tests alike.
 
@@ -383,17 +383,25 @@ export function buildReplay(raw, opts = {}) {
 
   // --- Who has the spike: each time it changes hands. A player picking it up is { t, by }; when
   // it goes to anything that isn't a player it's lying on the floor, where its last carrier was.
-  // (At the start of a round it sits in spawn until someone takes it; where is not known.)
+  // At the start of a round it lies in the attackers' spawn: the replay doesn't say where, so it
+  // goes where the first player to pick it up was standing when they did.
   const spike = [];
-  { let item = null, last = null;
-    for (const [t0, it, o] of [...(raw.owners || [])].sort((a, b) => a[0] - b[0])) {
+  { const own = [...(raw.owners || [])].sort((a, b) => a[0] - b[0]);
+    let item = null, last = null;
+    own.forEach(([t0, it, o], i) => {
       const t = t0 / 1000;
-      if (it !== item) { item = it; last = null; }
+      if (it !== item) {
+        item = it; last = null;
+        if (!pawnOwner.has(o)) {
+          const pick = own.slice(i + 1).find(x => x[1] === it && pawnOwner.has(x[2]));
+          const p = pick ? posAt(pawnOwner.get(pick[2]), pick[0] / 1000) : null;
+          spike.push(p ? { t, by: null, x: p.x, y: p.y } : { t, by: null });
+          return;
+        }
+      }
       if (pawnOwner.has(o)) { last = pawnOwner.get(o); spike.push({ t, by: pid(last) }); }
       else if (last != null) { const p = posAt(last, t); if (p) spike.push({ t, by: null, x: p.x, y: p.y }); last = null; }
-      else if (spike.length && spike[spike.length - 1].by == null) continue; // still on the floor
-      else spike.push({ t, by: null }); // in spawn, not picked up yet
-    }
+    });
   }
 
   const mapName = String(meta.map || "").split("/").pop() || "Unknown map";
