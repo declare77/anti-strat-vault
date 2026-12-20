@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220d";
-import { ARENA } from "./sample.js?v=20261220d";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220e";
+import { ARENA } from "./sample.js?v=20261220e";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -467,11 +467,12 @@ export function makeRenderer(canvas) {
       if (!isClove(p.agent)) continue;
       const rv = cloveRevive(replay, p.id, round, time);
       if (!rv || time >= rv.until || (rv.keptAt && time >= rv.keptAt)) continue;
-      const left = Math.max(0, (rv.until - time) / CLOVE_ULT_S);
+      // Full ring while she reforms and is intangible; it starts emptying when the 10 s start.
+      const left = time < rv.from ? 1 : Math.max(0, (rv.until - time) / CLOVE_ULT_S);
       ctx.strokeStyle = "#ff9bd8"; ctx.lineWidth = 0.0045 * S; ctx.lineCap = "round";
       ctx.beginPath(); ctx.arc(x, y, R * 1.55, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2); ctx.stroke();
       ctx.fillStyle = "#ff9bd8"; ctx.font = `700 ${R * 0.85}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(Math.ceil(rv.until - time) + "s", x, y - R * 2.4);
+      ctx.fillText(time < rv.from ? "10s" : Math.ceil(rv.until - time) + "s", x, y - R * 2.4);
       ctx.lineCap = "butt";
     }
     for (const { p, x, y, R } of alive) {
