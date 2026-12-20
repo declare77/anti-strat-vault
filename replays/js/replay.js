@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220b";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220c";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -127,8 +127,40 @@ export function eventsIn(replay, t0, t1) {
   return replay.events.filter(e => e.t >= t0 && e.t <= t1);
 }
 
+// Dead from their last death this round, unless Clove brought herself back after it.
 export function isDead(replay, id, round, time) {
-  return replay.events.some(e => e.type === "kill" && e.victim === id && e.t >= round.start && e.t <= time);
+  let last = null;
+  for (const e of replay.events) if (e.type === "kill" && e.victim === id && e.t >= round.start && e.t <= time && (!last || e.t > last.t)) last = e;
+  if (!last) return false;
+  const rv = cloveRevive(replay, id, round, time);
+  return !(rv && rv.t > last.t);
+}
+
+// Clove's ult, Not Dead Yet: used only after she dies, it brings her back for 10 s. A kill or
+// an assist in that time keeps her alive; otherwise she dies again when it runs out. Returns
+// { t: when she came back, until: when it runs out, kept: true once a kill or assist saved her }
+// for the latest revive this round at or before `time`, or null.
+export const CLOVE_ULT_S = 10;
+export const isClove = (agent) => agent === "Clove" || agent === "Smonk"; // display name or game codename
+export function cloveRevive(replay, id, round, time) {
+  if (!isClove(replay.byId[id]?.agent)) return null;
+  const uses = (ultUses(replay)[id] || []).filter(t => t >= round.start && t <= time);
+  if (!uses.length) return null;
+  const t = uses[uses.length - 1];
+  // Only a use right after one of her deaths is the revive.
+  if (!replay.events.some(e => e.type === "kill" && e.victim === id && e.t <= t && t - e.t < 20)) return null;
+  const until = t + CLOVE_ULT_S;
+  // The ult reads as used a moment after she's actually back, so give the window a little slack.
+  const win = until + 0.6;
+  const got = replay.events.some(e => e.type === "kill" && e.killer === id && e.t > t && e.t <= win)
+    || assistsAt(replay, id, win) > assistsAt(replay, id, t);
+  const firstKill = replay.events.find(e => e.type === "kill" && e.killer === id && e.t > t && e.t <= win);
+  // If the replay records no second death when it runs out, she still goes down then.
+  if (!got && time > win) {
+    const diedAgain = replay.events.some(e => e.type === "kill" && e.victim === id && e.t > t);
+    if (!diedAgain) return null;
+  }
+  return { t, until, kept: got, keptAt: firstKill ? firstKill.t : null };
 }
 
 export function score(replay, upToIndex) {
@@ -410,7 +442,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220b` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220c` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges

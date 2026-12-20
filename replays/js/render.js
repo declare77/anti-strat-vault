@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220b";
-import { ARENA } from "./sample.js?v=20261220b";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220c";
+import { ARENA } from "./sample.js?v=20261220c";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -460,6 +460,19 @@ export function makeRenderer(canvas) {
       // facing tick
       ctx.beginPath(); ctx.moveTo(x + Math.cos(ang) * R, y + Math.sin(ang) * R);
       ctx.lineTo(x + Math.cos(ang) * R * 1.6, y + Math.sin(ang) * R * 1.6); ctx.stroke();
+    }
+    // Clove back from Not Dead Yet: a ring that empties over its 10 s until she gets a kill
+    // or an assist (then it's gone; she's alive for good).
+    for (const { p, x, y, R } of alive) {
+      if (!isClove(p.agent)) continue;
+      const rv = cloveRevive(replay, p.id, round, time);
+      if (!rv || time >= rv.until || (rv.keptAt && time >= rv.keptAt)) continue;
+      const left = Math.max(0, (rv.until - time) / CLOVE_ULT_S);
+      ctx.strokeStyle = "#ff9bd8"; ctx.lineWidth = 0.0045 * S; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(x, y, R * 1.55, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#ff9bd8"; ctx.font = `700 ${R * 0.85}px system-ui`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(Math.ceil(rv.until - time) + "s", x, y - R * 2.4);
+      ctx.lineCap = "butt";
     }
     for (const { p, x, y, R } of alive) {
       const icon = view.icons?.[p.agent];

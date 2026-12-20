@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261220b";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261220b";
-import { makeRenderer } from "./render.js?v=20261220b";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261220b";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261220b";
-import * as Lib from "./library.js?v=20261220b";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261220c";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261220c";
+import { makeRenderer } from "./render.js?v=20261220c";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261220c";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261220c";
+import * as Lib from "./library.js?v=20261220c";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
