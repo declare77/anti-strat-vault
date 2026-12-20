@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220f";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220g";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -133,7 +133,24 @@ export function isDead(replay, id, round, time) {
   for (const e of replay.events) if (e.type === "kill" && e.victim === id && e.t >= round.start && e.t <= time && (!last || e.t > last.t)) last = e;
   if (!last) return false;
   const rv = cloveRevive(replay, id, round, time);
-  return !(rv && rv.t > last.t);
+  if (rv && rv.t > last.t) return false;
+  return !sageRevivedAt(replay, id, last.t, time);
+}
+
+// Sage's ult, Resurrection, brings a dead teammate back. The replay shows it as their health
+// coming back after a teammate Sage ulted. Returns when they were back up, or null.
+export const isSage = (agent) => agent === "Sage" || agent === "Thorne"; // display name or game codename
+export function sageRevivedAt(replay, id, diedAt, time) {
+  const me = replay.byId[id], v = replay.vitals[id];
+  if (!me || !v) return null;
+  const uses = replay.players
+    .filter(p => p.team === me.team && p.id !== id && isSage(p.agent))
+    .flatMap(p => ultUses(replay)[p.id] || [])
+    .filter(u => u > diedAt && u <= time);
+  if (!uses.length) return null;
+  const from = Math.min(...uses) - 0.5;
+  for (let i = 0; i < v.t.length; i++) if (v.t[i] > from && v.t[i] > diedAt && v.t[i] <= time && v.hp[i] > 0) return v.t[i];
+  return null;
 }
 
 // Clove's ult, Not Dead Yet: used only after she dies. From pressing it: 1.5 s reforming on
@@ -446,7 +463,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220f` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220g` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges
