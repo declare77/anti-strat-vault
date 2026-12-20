@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220e";
-import { ARENA } from "./sample.js?v=20261220e";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220f";
+import { ARENA } from "./sample.js?v=20261220f";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");

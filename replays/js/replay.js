@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220e";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220f";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -137,7 +137,7 @@ export function isDead(replay, id, round, time) {
 }
 
 // Clove's ult, Not Dead Yet: used only after she dies. From pressing it: 1.5 s reforming on
-// the spot, then up to 2 s intangible to reposition, then 10 s to get a kill or a damaging
+// the spot, then up to 2 s intangible to reposition (she can cut it short), then 10 s to get a kill or a damaging
 // assist. One of those keeps her alive; otherwise she dies again when the 10 s run out.
 // Returns { t: when she pressed it, from: when the 10 s start, until: when they run out,
 // kept, keptAt } for the latest revive this round at or before `time`, or null.
@@ -150,7 +150,10 @@ export function cloveRevive(replay, id, round, time) {
   const t = uses[uses.length - 1];
   // Only a use right after one of her deaths is the revive.
   if (!replay.events.some(e => e.type === "kill" && e.victim === id && e.t <= t && t - e.t < 20)) return null;
-  const from = t + CLOVE_REFORM_S + CLOVE_INTANGIBLE_S, until = from + CLOVE_ULT_S;
+  // She can end the intangible part early. The replay shows when she's back in the fight: the
+  // game hands her gun back then (at most 1.5 s reform + 2 s intangible + 0.8 s coming out).
+  const back = (replay.loadout[id] || []).find(([lt]) => lt > t + 1.4 && lt <= t + CLOVE_REFORM_S + CLOVE_INTANGIBLE_S + 0.8 + 0.2);
+  const from = back ? back[0] : t + CLOVE_REFORM_S + CLOVE_INTANGIBLE_S, until = from + CLOVE_ULT_S;
   // The ult reads as used a moment after she's actually back, so give the window a little slack.
   const win = until + 0.6;
   const got = replay.events.some(e => e.type === "kill" && e.killer === id && e.t > t && e.t <= win)
@@ -443,7 +446,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220e` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220f` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges
