@@ -53,10 +53,16 @@ export async function sniffVrf(file) {
 }
 
 // Full parse in a Web Worker. onStage gets "meta" | "parsed" updates; resolves to replay v1.
-export function parseVrf(file, onStage = () => {}) {
+// If the parser fails to start (a file of the new version not reachable yet right after an
+// update), it tries once more after a moment before giving up.
+export function parseVrf(file, onStage = () => {}, retry = true) {
   return new Promise(async (resolve, reject) => {
-    const w = new Worker(new URL("./vrf-worker.js?v=20261220c", import.meta.url), { type: "module" });
-    w.onerror = e => { w.terminate(); reject(new Error(e.message || "The parser couldn't start in this browser.")); };
+    const w = new Worker(new URL("./vrf-worker.js?v=20261220d" + (retry ? "" : "&r=" + Date.now()), import.meta.url), { type: "module" });
+    w.onerror = e => {
+      w.terminate();
+      if (retry) setTimeout(() => parseVrf(file, onStage, false).then(resolve, reject), 1500);
+      else reject(new Error(e.message || "The parser couldn't start in this browser. Try refreshing the page."));
+    };
     w.onmessage = ({ data }) => {
       if (data.stage === "done") { w.terminate(); resolve(data.replay); }
       else if (data.stage === "error") { w.terminate(); reject(new Error(data.message)); }
