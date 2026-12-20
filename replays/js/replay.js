@@ -7,6 +7,7 @@
 //   players: [{ id, name, agent, team: "A"|"B" }],
 //   rounds: [{ index, start, end, combat?, over?, attackers: "A"|"B", winner: "A"|"B"|null, site? }],  // combat = buy phase ends
 //   tracks: { [playerId]: { t: [...], x: [...], y: [...], yaw: [...], hp: [...] } },  // t in s
+//   spike?: [{ t, by: playerId|null, x?, y? }]             // spike changing hands; by null = on the floor (x,y if known)
 //   events: [{ t, type: "kill"|"plant"|"defuse"|"detonate", killer?, victim?, player?, weapon?, x?, y? }],
 //   utility: [{ t0, t1, kind: "smoke"|"molly"|"wall"|"flash", team, x, y, r?, x2?, y2? }],
 //   vitals?: { [playerId]: { t: [...], hp: [...] } },      // health whenever it changed
@@ -18,7 +19,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220h";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220i";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -31,7 +32,7 @@ export function normalize(raw) {
   r.events.sort((a, b) => a.t - b.t);
   r.rounds.sort((a, b) => a.index - b.index);
   r.duration = Math.max(...r.rounds.map(x => x.end));
-  r.vitals ||= {}; r.ult ||= {}; r.loadout ||= {}; r.inv ||= {}; r.armor ||= {}; r.credits ||= {}; r.assists ||= {}; r.abilities ||= {};
+  r.spike ||= []; r.vitals ||= {}; r.ult ||= {}; r.loadout ||= {}; r.inv ||= {}; r.armor ||= {}; r.credits ||= {}; r.assists ||= {}; r.abilities ||= {};
   r.hasHp = Object.keys(r.vitals).length > 0 || Object.values(r.tracks).some(tr => tr.hp.length > 0);
   return r;
 }
@@ -135,6 +136,18 @@ export function isDead(replay, id, round, time) {
   const rv = cloveRevive(replay, id, round, time);
   if (rv && rv.t > last.t) return false;
   return !sageRevivedAt(replay, id, last.t, time);
+}
+
+// Where the spike is at `time` before it's planted: { by: playerId } carried, { x, y } on the
+// floor, or null (still in spawn, planted already, or not known).
+export function spikeAt(replay, round, time) {
+  const plant = replay.events.find(e => e.type === "plant" && e.t >= round.start && e.t <= round.end);
+  if (plant && time >= plant.t) return null;
+  let cur = null;
+  for (const s of replay.spike) { if (s.t < round.start) continue; if (s.t > time || s.t > round.end) break; cur = s; }
+  if (!cur) return null;
+  if (cur.by) return { by: cur.by };
+  return cur.x != null ? { x: cur.x, y: cur.y } : null;
 }
 
 // Was the player killed in kill event `e` back up again by `time`?
@@ -470,7 +483,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220h` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220i` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges

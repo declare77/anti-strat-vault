@@ -1,4 +1,4 @@
-import { isSidearm } from "./agents-data.js?v=20261220h";
+import { isSidearm } from "./agents-data.js?v=20261220i";
 // Turns the WASM parser's raw extraction (wasm/src/lib.rs) into replay schema v1.
 // Pure functions only, so it runs in the worker and in Node tests alike.
 
@@ -381,6 +381,21 @@ export function buildReplay(raw, opts = {}) {
     if (b) { e.x = b.x; e.y = b.y; }
   }
 
+  // --- Who has the spike: each time it changes hands. A player picking it up is { t, by }; when
+  // it goes to anything that isn't a player it's lying on the floor, where its last carrier was.
+  // (At the start of a round it sits in spawn until someone takes it; where is not known.)
+  const spike = [];
+  { let item = null, last = null;
+    for (const [t0, it, o] of [...(raw.owners || [])].sort((a, b) => a[0] - b[0])) {
+      const t = t0 / 1000;
+      if (it !== item) { item = it; last = null; }
+      if (pawnOwner.has(o)) { last = pawnOwner.get(o); spike.push({ t, by: pid(last) }); }
+      else if (last != null) { const p = posAt(last, t); if (p) spike.push({ t, by: null, x: p.x, y: p.y }); last = null; }
+      else if (spike.length && spike[spike.length - 1].by == null) continue; // still on the floor
+      else spike.push({ t, by: null }); // in spawn, not picked up yet
+    }
+  }
+
   const mapName = String(meta.map || "").split("/").pop() || "Unknown map";
   return {
     version: 1, source: "vrf",
@@ -388,6 +403,6 @@ export function buildReplay(raw, opts = {}) {
     map: { name: mapName, coord: "game", mapUrl: meta.map },
     teams: { A: { name: "Left team" }, B: { name: "Right team" } },
     players, rounds, tracks, events, utility: [],
-    vitals, ult, loadout, inv, armor, credits, assists, abilities, placed,
+    vitals, ult, loadout, inv, armor, credits, assists, abilities, placed, spike,
   };
 }

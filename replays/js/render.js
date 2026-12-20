@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220h";
-import { ARENA } from "./sample.js?v=20261220h";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220i";
+import { ARENA } from "./sample.js?v=20261220i";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -487,6 +487,22 @@ export function makeRenderer(canvas) {
     if (opts.names) for (const { p, x, y, R } of alive) {
       ctx.fillStyle = "#fff"; ctx.font = `600 ${0.016 * S}px system-ui`; ctx.textAlign = "center";
       ctx.textBaseline = "top"; ctx.fillText(p.name, x, y + R * 1.3);
+    }
+
+    // Spike before it's planted: a small badge on the carrier's portrait, or lying where it was
+    // dropped until someone picks it up. Always the yellow icon.
+    const sp = replay.source !== "sample" ? spikeAt(replay, round, time) : null;
+    if (sp && view.spike) {
+      const icon = tinted(view.spike, "#ffd84a");
+      const draw = (cx, cy, w) => {
+        const h = w * view.spike.height / view.spike.width;
+        ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.85)"; ctx.shadowBlur = 0.004 * S;
+        ctx.drawImage(icon, cx - w / 2, cy - h / 2, w, h); ctx.restore();
+      };
+      if (sp.by) {
+        const a = alive.find(o => o.p.id === sp.by);
+        if (a) draw(a.x + a.R * 0.85, a.y + a.R * 0.8, a.R * 1.05);
+      } else { const [x, y] = px(sp.x, sp.y); draw(x, y, 0.018 * S); }
     }
 
     // Spike, on top of the players so it's never hidden by the planter
