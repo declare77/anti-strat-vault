@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261220a";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261220a";
-import { makeRenderer } from "./render.js?v=20261220a";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261220a";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261220a";
-import * as Lib from "./library.js?v=20261220a";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261220b";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261220b";
+import { makeRenderer } from "./render.js?v=20261220b";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261220b";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261220b";
+import * as Lib from "./library.js?v=20261220b";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -41,6 +41,17 @@ function fitToBox(r) {
   return (x, y) => [0.5 + (y - cy) / span, 0.5 - (x - cx) / span];
 }
 
+// Usage count: each replay file opened adds 1 to a counter on the site, and the first one in
+// a browser also adds 1 to "new people". Only the event's name is sent, never the replay or
+// anything about the player. Only on the live site.
+function countUse() {
+  if (!/(^|\.)valostratbook\.pages\.dev$/.test(location.hostname) || !navigator.sendBeacon) return;
+  let first = false;
+  try { first = !localStorage.getItem("antiStratVault_triedReplay"); if (first) localStorage.setItem("antiStratVault_triedReplay", "1"); } catch {}
+  navigator.sendBeacon("/e?n=replay");
+  if (first) navigator.sendBeacon("/e?n=replay-first");
+}
+
 async function load(raw) {
   const r = normalize(raw);
   // Work out the map first, and only then swap the new match in, so the screen never draws
@@ -58,6 +69,7 @@ async function load(raw) {
   }
   S.raw = raw; $("saveBtn").hidden = raw.source !== "vrf"; $("keepBtn").hidden = raw.source !== "vrf"; $("shareBtn").hidden = raw.source !== "vrf";
   S.kept = false; refreshKeep();
+  if (raw.source === "vrf") countUse();
   S.replay = r; S.view = view; S.playing = false;
   // First replay: swap the landing page for the viewer, then size the map to its new box.
   document.body.classList.remove("empty");
