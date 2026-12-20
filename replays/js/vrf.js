@@ -57,7 +57,7 @@ export async function sniffVrf(file) {
 // update), it tries once more after a moment before giving up.
 export function parseVrf(file, onStage = () => {}, retry = true) {
   return new Promise(async (resolve, reject) => {
-    const w = new Worker(new URL("./vrf-worker.js?v=20261220n" + (retry ? "" : "&r=" + Date.now()), import.meta.url), { type: "module" });
+    const w = new Worker(new URL("./vrf-worker.js?v=20261220p" + (retry ? "" : "&r=" + Date.now()), import.meta.url), { type: "module" });
     w.onerror = e => {
       w.terminate();
       if (retry) setTimeout(() => parseVrf(file, onStage, false).then(resolve, reject), 1500);

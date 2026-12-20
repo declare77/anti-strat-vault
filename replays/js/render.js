@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220n";
-import { ARENA } from "./sample.js?v=20261220n";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220p";
+import { ARENA } from "./sample.js?v=20261220p";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -31,7 +31,8 @@ export function makeRenderer(canvas) {
   // (marked there as an estimate). It grows over its first 6 s (1 s cast, 5 s spreading).
   // Astra's stars before she turns them into something: her star (a four-point sparkle with a
   // ring, as on her ability icons), in the team's colour with her gold at the centre.
-  const isAstraStar = p => /^rift$/i.test(p.code || "") && /star/i.test(p.cls) && !/smoke|nebula|pulse|gravity|well|divide|wall/i.test(p.cls);
+  // (the replay calls them Rift_X_Markers)
+  const isAstraStar = p => /^rift$/i.test(p.code || "") && /markers?|star/i.test(p.cls) && !/smoke|nebula|pulse|gravity|well|divide|wall|blackhole|flash/i.test(p.cls);
   const stars = new Map();
   function starImg(col) {
     if (stars.has(col)) return stars.get(col);
@@ -245,7 +246,10 @@ export function makeRenderer(canvas) {
       const [x, y] = px(pos.x, pos.y), col = ab.team ? COL[ab.team] : "#ffffff", age = time - p.t0;
       if (isAstraStar(p)) { // a star waiting to be used: Astra's star, not a dot
         if (pass === 1) { const r = 0.011 * S; ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 0.004 * S;
-          ctx.drawImage(starImg(col), x - r, y - r, r * 2, r * 2); ctx.restore(); }
+          // The replay doesn't always say whose star it is: then it's the Astra's (one per team at most).
+          const astra = !ab.team && replay.players.filter(q => /^(rift|astra)$/i.test(q.agent));
+          const c = ab.team ? col : astra && astra.length === 1 ? COL[astra[0].team] : col;
+          ctx.drawImage(starImg(c), x - r, y - r, r * 2, r * 2); ctx.restore(); }
         continue;
       }
       if (pass === 0 && st.kind === "smoke") {
