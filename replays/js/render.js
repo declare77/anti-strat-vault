@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220k";
-import { ARENA } from "./sample.js?v=20261220k";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220n";
+import { ARENA } from "./sample.js?v=20261220n";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -29,6 +29,16 @@ export function makeRenderer(canvas) {
   // floor: it stops at walls and the map's edge and wraps round corners, but it can't tell
   // floors apart where the map stacks them. Radius: 9 m, the official Valorant wiki's figure
   // (marked there as an estimate). It grows over its first 6 s (1 s cast, 5 s spreading).
+  // Astra's stars before she turns them into something: her star (a four-point sparkle with a
+  // ring, as on her ability icons), in the team's colour with her gold at the centre.
+  const isAstraStar = p => /^rift$/i.test(p.code || "") && /star/i.test(p.cls) && !/smoke|nebula|pulse|gravity|well|divide|wall/i.test(p.cls);
+  const stars = new Map();
+  function starImg(col) {
+    if (stars.has(col)) return stars.get(col);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="27" fill="#16121fcc" stroke="${col}" stroke-width="3.5"/><path d="M32 6 C34 24 40 30 58 32 C40 34 34 40 32 58 C30 40 24 34 6 32 C24 30 30 24 32 6Z" fill="#f4d58d" stroke="#fff6dc" stroke-width="1.2"/><circle cx="32" cy="32" r="4" fill="#fffbe9"/></svg>`;
+    const im = new Image(); im.src = "data:image/svg+xml," + encodeURIComponent(svg);
+    stars.set(col, im); return im;
+  }
   const PIT_R = 900, PIT_GROW = 6, MW = 512;
   const masks = new Map(); // map name -> walkable floor at MW x MW, null while loading, false if missing
   function floorMask(name) {
@@ -233,6 +243,11 @@ export function makeRenderer(canvas) {
       const ab = placedAbility(replay, p), pit = ab.ult && (ab.agent === "Viper" || /pandemic/i.test(p.code || ""));
       const st = pit ? { kind: "icon", r: 0 } : placedStyle(p), art = pit ? null : placedArt(replay, p), pos = placedPos(p, time);
       const [x, y] = px(pos.x, pos.y), col = ab.team ? COL[ab.team] : "#ffffff", age = time - p.t0;
+      if (isAstraStar(p)) { // a star waiting to be used: Astra's star, not a dot
+        if (pass === 1) { const r = 0.011 * S; ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 0.004 * S;
+          ctx.drawImage(starImg(col), x - r, y - r, r * 2, r * 2); ctx.restore(); }
+        continue;
+      }
       if (pass === 0 && st.kind === "smoke") {
         // Blocks sight once it has formed (Cyber Cage grows in; most smokes are up as they land).
         const k = st.grow ? Math.min(1, Math.max(0, age / st.grow)) : 1;

@@ -19,7 +19,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220k";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220n";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -148,6 +148,38 @@ export function spikeAt(replay, round, time) {
   if (!cur) return null;
   if (cur.by) return { by: cur.by };
   return cur.x != null ? { x: cur.x, y: cur.y } : null;
+}
+
+// What a kill was made with, for the kill feed:
+//   { kind: "gun", key }            the gun in the killer's hands (its folder, e.g. "Rifles/AK")
+//   { kind: "ability", agent, name, ult }  damaging utility of theirs at the spot, or an
+//                                   ability they were holding (an ult like Raze's rocket)
+//   { kind: "fall" }                no killer, or the player killed themselves
+//   { kind: "spike" }               the spike going off
+// The replay has no headshots and doesn't name the weapon, so this is worked out.
+const DAMAGING = /Molotov|Fire|Frag|Molly|ExplodeyPatch|Mosh|Snake|Venom|Boom|Paint|Cluster|Nanoswarm|Swarm|Orbital|Rocket|Showstopper|Thrash|Shock|Mortar|Explo|Blast|Grenade/i;
+const HARMLESS = /Smoke|Flash|Blind|Slow|Wall|Heal|Recon|Reveal|Sensor|Trap|Camera|Cage|Stim|Nearsight|Haunt|Dart|Mesh/i;
+export function killSource(replay, e) {
+  if (e._src) return e._src;
+  const det = replay.events.find(x => x.type === "detonate" && Math.abs(x.t - e.t) < 1.5);
+  if (!e.killer || e.killer === e.victim) return (e._src = det && e.t >= det.t - 0.2 ? { kind: "spike" } : { kind: "fall" });
+  if (e.x != null) {
+    const near = (replay.placed || []).filter(p => p.by === e.killer && p.t0 <= e.t + 0.1 && e.t - p.t0 < 10
+      && (p.t1 == null || p.t1 >= e.t - 0.6) && DAMAGING.test(p.cls) && !HARMLESS.test(p.cls)
+      && Math.hypot(p.x - e.x, p.y - e.y) < 700);
+    if (near.length) {
+      const ab = placedAbility(replay, near[near.length - 1]);
+      if (ab.agent && (ab.name || ab.ult)) return (e._src = { kind: "ability", agent: ab.agent, name: ab.name, ult: ab.ult });
+    }
+  }
+  if (e.held?.ab) {
+    const k = replay.byId[e.killer], cls = e.held.ab;
+    const slot = abilitySlots(replay, e.killer).find(s => s.cls === cls);
+    const ult = /_X_|Ultimate/i.test(cls);
+    if (slot || ult) return (e._src = { kind: "ability", agent: k?.agent, name: slot?.name || null, ult: ult && !slot });
+  }
+  if (e.held?.gun) return (e._src = { kind: "gun", key: e.held.gun });
+  return (e._src = null);
 }
 
 // Was the player killed in kill event `e` back up again by `time`?
@@ -483,7 +515,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220k` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220n` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges

@@ -1,4 +1,4 @@
-import { isSidearm } from "./agents-data.js?v=20261220k";
+import { isSidearm } from "./agents-data.js?v=20261220n";
 // Turns the WASM parser's raw extraction (wasm/src/lib.rs) into replay schema v1.
 // Pure functions only, so it runs in the worker and in Node tests alike.
 
@@ -146,6 +146,16 @@ export function buildReplay(raw, opts = {}) {
     r.attackers = ref ? (swapsBetween(ref.start, r.start) % 2 ? (ref.attackers === "A" ? "B" : "A") : ref.attackers) : "A";
   }
 
+  // What each body had in hand, for the kill feed: a gun's folder or an ability's class.
+  const heldBy = new Map(); // pawn -> [[t, { gun } | { ab }]]
+  for (const [t, pawn, g] of [...(raw.equips || [])].sort((a, b) => a[0] - b[0])) {
+    const gk = (String((raw.guns || {})[g] || "").match(/\/Equippables\/Guns\/(.+)\/[^/]+$/) || [])[1];
+    const ab = (raw.abilities || {})[g];
+    if (!gk && !ab) continue;
+    const l = heldBy.get(pawn) || []; l.push([t / 1000, gk ? { gun: gk } : { ab }]); heldBy.set(pawn, l);
+  }
+  const heldAt = (pawn, t) => { let h = null; for (const [ht, v] of heldBy.get(pawn) || []) { if (ht > t) break; h = v; } return h; };
+
   // --- Events in schema v1.
   const events = [];
   let lastCarrier = null; let ci = 0;
@@ -156,7 +166,8 @@ export function buildReplay(raw, opts = {}) {
       const k = pawnOwner.get(e[2]), v = pawnOwner.get(e[3]);
       if (v == null) continue;
       const p = posAt(v, t);
-      events.push({ t, type: "kill", killer: k != null ? pid(k) : null, victim: pid(v), x: p?.x, y: p?.y });
+      const held = k != null && e[2] !== e[3] ? heldAt(e[2], t) : null;
+      events.push({ t, type: "kill", killer: k != null ? pid(k) : null, victim: pid(v), x: p?.x, y: p?.y, ...(held ? { held } : {}) });
     } else if (e[1] === "plant") {
       const p = lastCarrier != null ? posAt(lastCarrier, t) : null;
       events.push({ t, type: "plant", player: lastCarrier != null ? pid(lastCarrier) : null, x: p?.x, y: p?.y });

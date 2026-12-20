@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName } from "./replay.js?v=20261220k";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261220k";
-import { makeRenderer } from "./render.js?v=20261220k";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261220k";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261220k";
-import * as Lib from "./library.js?v=20261220k";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261220n";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261220n";
+import { makeRenderer } from "./render.js?v=20261220n";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261220n";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261220n";
+import * as Lib from "./library.js?v=20261220n";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -23,6 +23,23 @@ const ARMOR_NAME = { light: "Light armor", heavy: "Heavy armor", regen: "Regen s
 const STAR = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5c.7 5.6 4.9 9.8 10.5 10.5-5.6.7-9.8 4.9-10.5 10.5C11.3 16.9 7.1 12.7 1.5 12 7.1 11.3 11.3 7.1 12 1.5z"/></svg>`;
 const SWAP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/></svg>`;
 const hms = s => { s = Math.max(0, Math.floor(s)); return [s / 3600, s % 3600 / 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"); };
+// The kill feed's middle: what the kill was made with, pointing at the player killed, as in
+// the game. A gun's kill-feed picture, the ability's icon, or the spike / a fall.
+const FALL_ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 24"><g fill="none" stroke="#e8e8ea" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v12"/><path d="M9 10l5 5 5-5"/><path d="M4 21h20"/><path d="M27 21l4-6 3 3 4-7"/></g></svg>');
+function killIcon(src, killer) {
+  const box = document.createElement("span"); box.className = "kw";
+  const img = (url, alt, title) => { const im = document.createElement("img"); im.src = url; if (alt) im.dataset.alt = alt; im.alt = ""; box.title = title; box.append(im); };
+  if (src?.kind === "gun" && S.guns?.[src.key]) { box.classList.add("gun"); img(S.guns[src.key].src, null, S.guns[src.key].name); return box; }
+  if (src?.kind === "ability") {
+    const ic = S.view.icons?.[src.agent || killer?.agent];
+    const art = src.name ? ic?.abil?.[squash(src.name)] : null;
+    if (art) { box.classList.add("ab"); img(art.src, art.alt, src.name); return box; }
+    if (src.ult && ic?.ult) { box.classList.add("ab"); img(ic.ult, ic.ultAlt, "Ultimate"); return box; }
+  }
+  if (src?.kind === "fall") { box.classList.add("fall"); img(FALL_ICON, null, "Fall damage"); return box; }
+  if (src?.kind === "spike" && S.view.spike) { box.classList.add("ab"); img(S.view.spike.src, null, "Spike"); return box; }
+  box.classList.add("arrow"); box.textContent = "➜"; return box;
+}
 const fmt = s => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`; };
 
 function toast(msg, ms = 6000) {
@@ -77,7 +94,7 @@ async function load(raw) {
   renderer.resize();
   agentIcons([...new Set(r.players.map(p => p.agent))]).then(icons => { S.view.icons = icons; buildRoster(); });
   spikeIcon().then(img => { if (img && S.replay === r) S.view.spike = img; });
-  weaponInfo().then(w => { S.guns = w; for (const c of document.querySelectorAll(".card")) c.dataset.key = ""; });
+  weaponInfo().then(w => { S.guns = w; S.feedKey = ""; for (const c of document.querySelectorAll(".card")) c.dataset.key = ""; });
   $("matchInfo").textContent = `${r.map.name} · ${r.rounds.length} rounds · ${r.players.length} players` +
     (r.source === "sample" ? " · sample data" : "");
   S.sel = ""; buildAgentPicker(); buildTimeline(); buildRoster();
@@ -394,9 +411,9 @@ function updateUI() {
       };
       const t = document.createElement("span"); t.className = "t"; t.textContent = fmt(e.t - r.start);
       if (e.type === "kill") {
-        const ar = document.createElement("span"); ar.className = "arrow"; ar.textContent = "➜";
-        li.append(t, ...who(by[e.killer]), ar, ...who(by[e.victim]));
-        if (e.weapon) { const w = document.createElement("span"); w.className = "t"; w.textContent = e.weapon + (e.headshot ? " · HS" : ""); li.append(w); }
+        const src = killSource(R, e);
+        const killer = src?.kind === "fall" || src?.kind === "spike" ? [] : who(by[e.killer]);
+        li.append(t, ...killer, killIcon(src, by[e.killer]), ...who(by[e.victim]));
       } else {
         const sp = document.createElement("span"); sp.className = "spike";
         sp.textContent = { plant: "Spike planted", defuse: "Spike defused", detonate: "Spike detonated" }[e.type] || e.type;

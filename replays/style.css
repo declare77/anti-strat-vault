@@ -189,6 +189,12 @@ border:1px solid var(--line);white-space:nowrap}
 .feed img{width:20px;height:20px;border-radius:4px}
 .feed b{font-weight:600}
 .feed .arrow{color:var(--faint)}
+/* What the kill was made with, between killer and victim (kill-feed pictures point right, at the victim) */
+.feed .kw{display:inline-flex;align-items:center;justify-content:center;margin:0 3px}
+.feed .kw img{border-radius:0;width:auto;height:18px;max-width:64px;object-fit:contain;filter:brightness(1.15)}
+.feed .kw.gun img{transform:scaleX(-1)}
+.feed .kw.ab img{height:20px;width:20px}
+.feed .kw.fall img{height:16px}
 .feed .t{color:var(--faint);font-variant-numeric:tabular-nums;font-size:11px}
 .feed .spike{color:var(--spike);font-weight:600}
 
