@@ -19,7 +19,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220j";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220k";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -483,7 +483,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220j` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220k` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges
@@ -558,6 +558,13 @@ export function wallGroup(replay, p) {
   } else p._grp = { n: 1, dir: null };
   return p._grp;
 }
+// Besides its four segments, Sage's wall has an object for the whole wall that never breaks.
+// Drawn, it covered the segments, so a broken one never looked gone: only the segments count.
+export function sageWallWhole(replay, p) {
+  if (p._whole !== undefined) return p._whole;
+  return (p._whole = p.code === "Thorne" && /Wall/.test(p.cls) && !/Segment/.test(p.cls)
+    && (replay.placed || []).some(q => q.code === "Thorne" && /Wall_Segment/.test(q.cls) && q.by === p.by && Math.abs(q.t0 - p.t0) < 1));
+}
 // When a placed object was destroyed: the first time the replay reports its health at 0 after
 // it had some (each of Sage's four wall segments, a camera, a turret). The object can linger in
 // the replay after that, so it's taken off the map then, not when the replay closes it.
@@ -593,6 +600,7 @@ export function placedAt(replay, round, time) {
     if (p.x === 0 && p.y === 0) continue; // invisible controllers parked at the origin (Hush's ult)
     // A pawn with no recorded path (an older saved JSON) would sit frozen where it spawned.
     if (/^Pawn_/.test(p.cls) && !p.path) continue;
+    if (sageWallWhole(replay, p)) continue;
     const end = Math.min(p.t1 ?? round.end, brokenAt(p));
     if (time <= Math.min(end, round.end)) out.push(p);
   }
