@@ -18,7 +18,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220g";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261220h";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -135,6 +135,13 @@ export function isDead(replay, id, round, time) {
   const rv = cloveRevive(replay, id, round, time);
   if (rv && rv.t > last.t) return false;
   return !sageRevivedAt(replay, id, last.t, time);
+}
+
+// Was the player killed in kill event `e` back up again by `time`?
+export function revivedSince(replay, e, time) {
+  const id = e.victim;
+  if (isClove(replay.byId[id]?.agent) && (ultUses(replay)[id] || []).some(u => u > e.t && u <= time && u - e.t < 20)) return true;
+  return sageRevivedAt(replay, id, e.t, time) != null;
 }
 
 // Sage's ult, Resurrection, brings a dead teammate back. The replay shows it as their health
@@ -463,7 +470,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220g` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261220h` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges

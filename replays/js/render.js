@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220g";
-import { ARENA } from "./sample.js?v=20261220g";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261220h";
+import { ARENA } from "./sample.js?v=20261220h";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -417,14 +417,16 @@ export function makeRenderer(canvas) {
     const plant = rEv.find(e => e.type === "plant");
     const over = rEv.find(e => e.type === "defuse" || e.type === "detonate");
     // Death markers
+    // (gone once that player is brought back: Clove's own ult or a Sage's Resurrection)
     for (const e of rEv) {
       if (e.type !== "kill" || e.x == null) continue;
-      const v = replay.byId[e.victim]; const [x, y] = px(e.x, e.y), s = 0.011 * S;
-      ctx.strokeStyle = COL[v.team] + "aa"; ctx.lineWidth = 0.005 * S;
+      if (revivedSince(replay, e, time)) continue;
+      const v = replay.byId[e.victim]; const [x, y] = px(e.x, e.y), s = 0.0099 * S;
+      ctx.strokeStyle = COL[v.team] + "aa"; ctx.lineWidth = 0.0045 * S;
       ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke();
       const age = time - e.t;
-      if (age < 1.2) { ctx.strokeStyle = `rgba(255,255,255,${1 - age / 1.2})`; ctx.lineWidth = 0.003 * S;
-        ctx.beginPath(); ctx.arc(x, y, (0.015 + age * 0.04) * S, 0, 7); ctx.stroke(); }
+      if (age < 1.2) { ctx.strokeStyle = `rgba(255,255,255,${1 - age / 1.2})`; ctx.lineWidth = 0.0027 * S;
+        ctx.beginPath(); ctx.arc(x, y, (0.0135 + age * 0.036) * S, 0, 7); ctx.stroke(); }
     }
 
     // Players, in two layers like the in-game map: every agent's trail, vision cone, dark disc,
