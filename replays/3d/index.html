@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ValoStratbook · 3D Replay (test)</title>
+<link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml">
+<link rel="stylesheet" href="view3d.css?v=3d1">
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.min.js",
+  "three/addons/": "./vendor/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="drop" class="drop">
+  <div class="card">
+    <h1>3D Replay <span class="tag">test</span></h1>
+    <p>Drop a VALORANT replay (.vrf) here, or pick one. Your file stays on your device.</p>
+    <label class="btn primary">Open a replay<input type="file" id="file" accept=".vrf" hidden></label>
+    <p class="small">3D maps in this test: Haven (Triad).</p>
+    <p class="status" id="status"></p>
+  </div>
+</div>
+
+<div id="hud" class="hud" hidden>
+  <div class="top">
+    <span id="info"></span>
+    <span class="cams">
+      <button class="btn" id="camTop" title="Look at the whole map">Overview</button>
+      <select id="pov" title="See through a player's eyes"><option value="">Player view…</option></select>
+    </span>
+  </div>
+  <ol class="feed" id="feed"></ol>
+  <div class="bottom">
+    <button class="btn" id="play">▶</button>
+    <select id="round"></select>
+    <input type="range" id="scrub" min="0" max="1000" value="0">
+    <span id="clock">0:00</span>
+    <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+  </div>
+</div>
+
+<script type="module" src="view3d.js?v=3d1"></script>
+</body>
+</html>

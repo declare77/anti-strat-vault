@@ -1,4 +1,4 @@
-import { isSidearm } from "./agents-data.js?v=20261220p";
+import { isSidearm } from "./agents-data.js?v=20261220q";
 // Turns the WASM parser's raw extraction (wasm/src/lib.rs) into replay schema v1.
 // Pure functions only, so it runs in the worker and in Node tests alike.
 
@@ -48,13 +48,16 @@ export function buildReplay(raw, opts = {}) {
 
   // --- Tracks by pawn, then merged per player.
   const mv = raw.mv || [];
+  // Height and up/down aim, two numbers per movement sample in the same order (newer parser only).
+  const mvz = raw.mvz && raw.mvz.length * 5 === mv.length * 2 ? raw.mvz : null;
   const byPawn = new Map();
   for (let i = 0; i + 4 < mv.length; i += 5) {
     const pawn = mv[i];
     if (!pawnOwner.has(pawn)) continue;
     if (mv[i + 2] < HIDDEN || mv[i + 3] < HIDDEN) continue;
     let tr = byPawn.get(pawn); if (!tr) byPawn.set(pawn, tr = []);
-    tr.push([mv[i + 1] / 1000, mv[i + 2], mv[i + 3], mv[i + 4]]);
+    const k = (i / 5) * 2;
+    tr.push([mv[i + 1] / 1000, mv[i + 2], mv[i + 3], mv[i + 4], mvz ? mvz[k] : null, mvz ? mvz[k + 1] : null]);
   }
   const playerIds = [...new Set(pawnOwner.values())].filter(ps => [...pawnOwner].some(([pw, o]) => o === ps && byPawn.has(pw)));
   const pid = ps => `p${ps}`;
@@ -63,7 +66,8 @@ export function buildReplay(raw, opts = {}) {
   const tracks = {};
   for (const [ps, r] of rows) {
     r.sort((a, b) => a[0] - b[0]);
-    tracks[pid(ps)] = { t: r.map(x => x[0]), x: r.map(x => x[1]), y: r.map(x => x[2]), yaw: r.map(x => x[3]), hp: [] };
+    tracks[pid(ps)] = { t: r.map(x => x[0]), x: r.map(x => x[1]), y: r.map(x => x[2]), yaw: r.map(x => x[3]), hp: [],
+      ...(mvz ? { z: r.map(x => x[4]), pitch: r.map(x => x[5]) } : {}) };
   }
 
   const agentOf = new Map();
