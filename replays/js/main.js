@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261220q";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261220q";
-import { makeRenderer } from "./render.js?v=20261220q";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261220q";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261220q";
-import * as Lib from "./library.js?v=20261220q";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261221a";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261221a";
+import { makeRenderer } from "./render.js?v=20261221a";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261221a";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261221a";
+import * as Lib from "./library.js?v=20261221a";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -530,6 +530,52 @@ $("saveBtn").onclick = () => {
 };
 // Both file pickers (header and landing page); clear them so the same file can be reopened.
 for (const id of ["fileInput", "fileInput2"]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; openFile(f); };
+// Where the file window opens. Browsers don't let a page open it at a folder by path, but
+// Chrome and Edge can open it where the last replay came from: the first time someone opens a
+// replay, the Demos folder's path goes to their clipboard so they can paste it into the window's
+// address bar; after that it opens straight in that folder. Other browsers keep the plain picker.
+const PICK_DB = "vsbReplayPicker";
+function pickStore(mode, fn) {
+  return new Promise((res, rej) => {
+    const q = indexedDB.open(PICK_DB, 1);
+    q.onupgradeneeded = () => q.result.createObjectStore("h");
+    q.onerror = () => rej(q.error);
+    q.onsuccess = () => { const tx = q.result.transaction("h", mode); const r = fn(tx.objectStore("h")); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); };
+  });
+}
+const lastReplayHandle = () => pickStore("readonly", st => st.get("last")).catch(() => null);
+const rememberReplay = h => pickStore("readwrite", st => st.put(h, "last")).catch(() => {});
+async function pickReplay(fallbackInput) {
+  const last = await lastReplayHandle();
+  if (!last) {
+    try { await navigator.clipboard.writeText($("folderPath").textContent.trim()); toast("Replays folder path copied: press Ctrl+L in the file window, then Ctrl+V and Enter. Next time it opens there by itself.", 9000); } catch {}
+  }
+  try {
+    const opts = { id: "vsb-replays", types: [{ description: "VALORANT replays", accept: { "application/octet-stream": [".vrf"], "application/json": [".json"] } }], excludeAcceptAllOption: false };
+    if (last) opts.startIn = last;
+    let handles;
+    try { handles = await window.showOpenFilePicker(opts); }
+    catch (e) { if (e.name === "AbortError") return; if (last) { delete opts.startIn; handles = await window.showOpenFilePicker(opts); } else throw e; }
+    const h = handles[0];
+    rememberReplay(h);
+    openFile(await h.getFile());
+  } catch (e) {
+    if (e.name === "AbortError") return;
+    fallbackInput.click(); // picker not allowed here: the browser's usual one
+  }
+}
+if (typeof window.showOpenFilePicker === "function") {
+  for (const [labelSel, inputId] of [["label.btn:has(#fileInput)", "fileInput"], ["#dropzone", "fileInput2"]]) {
+    const el = document.querySelector(labelSel);
+    if (!el) continue;
+    el.addEventListener("click", e => {
+      if (e.target.id === inputId) return; // the fallback's own click
+      e.preventDefault();
+      pickReplay($(inputId));
+    });
+  }
+}
+
 // Drop a file anywhere on the page: the landing drop zone, or the map once a replay is open.
 let dragDepth = 0;
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
