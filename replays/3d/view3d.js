@@ -9,9 +9,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { parseVrf } from "../js/vrf.js?v=20261221b";
-import { normalize, stateAt, isDead, eventsIn, roleColor, killSource } from "../js/replay.js?v=20261221b";
-import { agentDisplayNames, agentIcons, weaponInfo, squash } from "../js/assets.js?v=20261221b";
+import { parseVrf } from "../js/vrf.js?v=20261221c";
+import { normalize, stateAt, isDead, eventsIn, roleColor, killSource } from "../js/replay.js?v=20261221c";
+import { agentDisplayNames, agentIcons, weaponInfo, squash } from "../js/assets.js?v=20261221c";
 
 const $ = id => document.getElementById(id);
 // ?still: no animation loop, a frame is drawn only when asked (for automated checks on slow GPUs).

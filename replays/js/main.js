@@ -1,9 +1,9 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261221b";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261221b";
-import { makeRenderer } from "./render.js?v=20261221b";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon, mapName } from "./assets.js?v=20261221b";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261221b";
-import * as Lib from "./library.js?v=20261221b";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261221c";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261221c";
+import { makeRenderer } from "./render.js?v=20261221c";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261221c";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261221c";
+import * as Lib from "./library.js?v=20261221c";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -530,112 +530,18 @@ $("saveBtn").onclick = () => {
 };
 // Both file pickers (header and landing page); clear them so the same file can be reopened.
 for (const id of ["fileInput", "fileInput2"]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; openFile(f); };
-// Where the file window opens. Browsers don't let a page open it at a folder by path, but
-// Chrome and Edge can open it where the last replay came from: the first time someone opens a
-// replay, the Demos folder's path goes to their clipboard so they can paste it into the window's
-// address bar; after that it opens straight in that folder. Other browsers keep the plain picker.
-const PICK_DB = "vsbReplayPicker";
-function pickStore(mode, fn) {
-  return new Promise((res, rej) => {
-    const q = indexedDB.open(PICK_DB, 1);
-    q.onupgradeneeded = () => q.result.createObjectStore("h");
-    q.onerror = () => rej(q.error);
-    q.onsuccess = () => {
-      try { const tx = q.result.transaction("h", mode); const r = fn(tx.objectStore("h")); tx.oncomplete = () => res(r?.result); tx.onerror = () => rej(tx.error); }
-      catch (e) { rej(e); } // e.g. a handle this browser can't store
-    };
+// Where the file window opens. Chrome won't let websites into AppData (where VALORANT keeps
+// replays), so the browser's normal file window is used; Windows itself reopens it in the last
+// folder used. The first time, the Demos folder's path goes to the clipboard to paste in there.
+for (const id of ["fileInput", "fileInput2"]) {
+  const lab = $(id).closest("label") || document.querySelector(`label[for="${id}"]`);
+  lab?.addEventListener("click", () => {
+    let first = true; try { first = !localStorage.getItem("antiStratVault_pathTip"); localStorage.setItem("antiStratVault_pathTip", "1"); } catch {}
+    if (!first) return;
+    navigator.clipboard?.writeText($("folderPath").textContent.trim())
+      .then(() => toast("Replays folder path copied: in the file window press Ctrl+L, then Ctrl+V and Enter. Windows remembers it next time.", 9000))
+      .catch(() => {});
   });
-}
-const lastReplayHandle = () => pickStore("readonly", st => st.get("last")).catch(() => null);
-const rememberReplay = h => pickStore("readwrite", st => st.put(h, "last")).catch(() => {});
-// ----- The replays folder list: pick the Demos folder once, then pick a match from a list.
-const getDir = () => pickStore("readonly", st => st.get("dir")).catch(() => null);
-const fmtWhen = ms => new Date(ms).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-async function showFolder(dir) {
-  const list = $("folderList"); list.innerHTML = "";
-  const files = [];
-  try { for await (const [name, h] of dir.entries()) if (h.kind === "file" && /\.vrf$/i.test(name)) files.push(await h.getFile()); }
-  catch (e) { $("folderNote").textContent = "Couldn't read that folder. Connect it again."; return; }
-  files.sort((a, b) => b.lastModified - a.lastModified);
-  $("folderConnect").hidden = true; $("folderAllow").hidden = true; $("folderRefresh").hidden = false; $("folderChange").hidden = false;
-  $("folderNote").textContent = files.length
-    ? `${files.length} replay${files.length === 1 ? "" : "s"} in ${dir.name}. Click one to watch it.`
-    : `No replays in ${dir.name} yet. Download one in VALORANT (Career → a match → replay), then press Refresh. Make sure this is the …\\VALORANT\\Saved\\Demos folder.`;
-  const rows = files.slice(0, 40).map(f => {
-    const li = document.createElement("li");
-    const lm = document.createElement("div"); lm.className = "lm";
-    const b = document.createElement("b"); b.textContent = "Replay"; const w = document.createElement("span"); w.className = "when"; w.textContent = fmtWhen(f.lastModified); b.append(w);
-    const sub = document.createElement("span"); sub.textContent = `${(f.size / 1048576).toFixed(0)} MB · ${f.name}`;
-    lm.append(b, sub);
-    const go = document.createElement("button"); go.className = "lopen"; go.textContent = "Watch";
-    li.append(lm, go);
-    li.onclick = () => openFile(f);
-    list.append(li);
-    return { f, b, w };
-  });
-  // Map names, one file at a time (only the start of each file is read).
-  for (const r of rows) {
-    try { const info = await sniffVrf(r.f); const n = await mapName(info.map); if (n) { r.b.firstChild.textContent = n; } if (info.newer) r.w.textContent += " · newer patch"; } catch {}
-  }
-}
-async function initFolder() {
-  if (typeof window.showDirectoryPicker !== "function") return; // Chrome and Edge only
-  $("folderBox").hidden = false;
-  const dir = await getDir();
-  if (dir) {
-    let perm = "prompt"; try { perm = await dir.queryPermission({ mode: "read" }); } catch {}
-    if (perm === "granted") return showFolder(dir);
-    $("folderConnect").hidden = true; $("folderAllow").hidden = false; $("folderChange").hidden = false;
-    $("folderNote").textContent = `Your replays folder (${dir.name}) is connected. Your browser asks again each visit before the site can see it.`;
-  }
-}
-async function connectFolder() {
-  const had = await getDir();
-  if (!had) { try { await navigator.clipboard.writeText($("folderPath").textContent.trim()); toast("Replays folder path copied: press Ctrl+L in the window, then Ctrl+V and Enter, then Select Folder.", 9000); } catch {} }
-  try {
-    const dir = await window.showDirectoryPicker({ id: "vsb-replays", mode: "read", ...(had ? { startIn: had } : {}) });
-    await pickStore("readwrite", st => st.put(dir, "dir")).catch(() => {});
-    showFolder(dir);
-  } catch (e) { if (e.name !== "AbortError") toast("Couldn't open that folder: " + e.message); }
-}
-$("folderConnect").onclick = connectFolder;
-$("folderChange").onclick = connectFolder;
-$("folderAllow").onclick = async () => {
-  const dir = await getDir(); if (!dir) return connectFolder();
-  try { if ((await dir.requestPermission({ mode: "read" })) === "granted") showFolder(dir); } catch (e) { connectFolder(); }
-};
-$("folderRefresh").onclick = async () => { const dir = await getDir(); if (dir) showFolder(dir); };
-initFolder();
-
-async function pickReplay(fallbackInput) {
-  const last = (await lastReplayHandle()) || (await getDir());
-  if (!last) {
-    try { await navigator.clipboard.writeText($("folderPath").textContent.trim()); toast("Replays folder path copied: press Ctrl+L in the file window, then Ctrl+V and Enter. Next time it opens there by itself.", 9000); } catch {}
-  }
-  try {
-    const opts = { id: "vsb-replays", types: [{ description: "VALORANT replays", accept: { "application/octet-stream": [".vrf"], "application/json": [".json"] } }], excludeAcceptAllOption: false };
-    if (last) opts.startIn = last;
-    let handles;
-    try { handles = await window.showOpenFilePicker(opts); }
-    catch (e) { if (e.name === "AbortError") return; if (last) { delete opts.startIn; handles = await window.showOpenFilePicker(opts); } else throw e; }
-    const h = handles[0];
-    rememberReplay(h);
-    openFile(await h.getFile());
-  } catch (e) {
-    if (e.name === "AbortError") return;
-    fallbackInput.click(); // picker not allowed here: the browser's usual one
-  }
-}
-if (typeof window.showOpenFilePicker === "function") {
-  for (const [labelSel, inputId] of [["label.btn:has(#fileInput)", "fileInput"], ["#dropzone", "fileInput2"]]) {
-    const el = document.querySelector(labelSel);
-    if (!el) continue;
-    el.addEventListener("click", e => {
-      if (e.target.id === inputId) return; // the fallback's own click
-      e.preventDefault();
-      pickReplay($(inputId));
-    });
-  }
 }
 
 // Drop a file anywhere on the page: the landing drop zone, or the map once a replay is open.
