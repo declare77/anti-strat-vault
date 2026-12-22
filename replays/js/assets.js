@@ -34,6 +34,15 @@ export async function findMap(key) {
   };
 }
 
+// A map's name from its path in the replay (e.g. "/Game/Maps/Triad/Triad" -> "Haven"), or null.
+export async function mapName(path) {
+  if (!path) return null;
+  mapsP ??= getJSON(`${API}/maps`).catch(() => []);
+  const maps = await mapsP, p = String(path).toLowerCase();
+  const m = maps.find(m => m.mapUrl && p.startsWith(m.mapUrl.toLowerCase()));
+  return m ? m.displayName : null;
+}
+
 const LOCAL = new URL("../../Abilities/", import.meta.url).href;
 const localFolder = name => { const q = String(name || "").toLowerCase().replace(/[^a-z]/g, ""); return q.charAt(0).toUpperCase() + q.slice(1); };
 
