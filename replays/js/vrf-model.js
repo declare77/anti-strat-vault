@@ -1,4 +1,4 @@
-import { isSidearm } from "./agents-data.js?v=20261228a";
+import { isSidearm } from "./agents-data.js?v=20261229a";
 // Turns the WASM parser's raw extraction (wasm/src/lib.rs) into replay schema v1.
 // Pure functions only, so it runs in the worker and in Node tests alike.
 

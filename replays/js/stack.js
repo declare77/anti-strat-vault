@@ -1,9 +1,10 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261228a";
-import { findMap, agentIcons } from "./assets.js?v=20261228a";
-import { gzip, gunzip } from "./library.js?v=20261228a";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229a";
+import { findMap, agentIcons } from "./assets.js?v=20261229a";
+import { gzip, gunzip } from "./library.js?v=20261229a";
+import { CATALOG, summarize } from "./spots.js?v=20261229a";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -15,8 +16,9 @@ export function makeStack({ read, watch, onChange, toast }) {
   const $ = id => document.getElementById(id);
   const canvas = $("stCanvas"), ctx = canvas.getContext("2d");
   const matches = []; // { id, name, raw: gzipped Blob, r: replay, key, team, include }
-  const F = { map: "", side: "def", buy: "", agent: "", util: true, trails: false, deaths: false, heat: false, opp: false };
+  const F = { map: "", side: "def", buy: "", agent: "", util: true, trails: false, deaths: false, heat: false, opp: false, mode: "play", picks: new Set(), when: "any", once: false };
   let T = 20, playing = false, last = 0, open = false, raf = 0, S = 800, dots = [], seq = 0;
+  let spotsCache = null, spotsKey = "", abColors = new Map(), focus = null, hits = [], started = false;
   let view = null, viewKey = "", icons = {}, heatCache = null, heatKey = "", dirty = true, busyMsg = "";
 
   // ---- which team is being scouted -------------------------------------------------------
@@ -204,11 +206,177 @@ export function makeStack({ read, watch, onChange, toast }) {
     ctx.drawImage(heatCache, 0, 0, S, S);
   }
 
+  // ---- usual spots -----------------------------------------------------------------------
+  function spotsNow() {
+    const key = [F.map, F.side, F.buy, F.when, shown().map(m => m.id + m.team).join()].join("|");
+    if (key !== spotsKey) { spotsKey = key; spotsCache = summarize(rounds(), F.when); focus = null; hidePick(); }
+    return spotsCache;
+  }
+  // One-off spots are noise once an ability has been seen a few times.
+  const visible = a => (F.once || a.used <= 3 ? a.spots : a.spots.filter(s => s.rounds > 1));
+  const pc = s => Math.round(s.pct * 100) + "%";
+  const hex = v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+
+  function drawSpots() {
+    hits = [];
+    const data = spotsNow().filter(a => F.picks.has(a.def.id));
+    const labels = [];
+    const path = line => { ctx.beginPath(); line.forEach((q, i) => { const [a, b] = px(q[0], q[1]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); };
+    for (const a of data) {
+      const col = abColors.get(a.def.id) || "#ffffff", kind = a.def.kind, list = visible(a);
+      for (let n = list.length - 1; n >= 0; n--) {
+        const s = list[n], i = a.spots.indexOf(s), on = !focus || (focus.ab === a.def.id && focus.i === i);
+        const [x, y] = px(s.x, s.y), k = on ? 1 : 0.18;
+        let top = y, hitR = 0.018 * S;
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        if (kind === "smoke" || kind === "area") {
+          const rr = unit(s.x, s.y, a.def.size);
+          ctx.fillStyle = col + hex((0.06 + 0.34 * s.pct) * k); ctx.strokeStyle = col + hex((0.45 + 0.5 * s.pct) * k);
+          ctx.lineWidth = 0.0025 * S; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = col + hex(0.9 * k);
+          for (const u of s.uses) { const [a1, b1] = px(u.x, u.y); ctx.beginPath(); ctx.arc(a1, b1, 0.0028 * S, 0, 7); ctx.fill(); }
+          top = y - rr * 0.5; hitR = Math.max(rr, hitR);
+        } else if (s.rep.lines) {
+          ctx.strokeStyle = col + hex(0.22 * k); ctx.lineWidth = 0.0018 * S;
+          for (const u of s.uses) for (const line of u.lines || []) path(line);
+          ctx.strokeStyle = col + hex(k); ctx.lineWidth = (0.0035 + 0.004 * s.pct) * S;
+          for (const line of s.rep.lines) path(line);
+          if (kind === "wire") for (const q of s.rep.lines[0]) { const [a1, b1] = px(q[0], q[1]); ctx.fillStyle = col + hex(k); ctx.beginPath(); ctx.arc(a1, b1, 0.0045 * S, 0, 7); ctx.fill(); }
+        } else {
+          ctx.fillStyle = col + hex(0.55 * k);
+          for (const u of s.uses) { const [a1, b1] = px(u.x, u.y); ctx.beginPath(); ctx.arc(a1, b1, 0.0032 * S, 0, 7); ctx.fill(); }
+          const d = (0.0065 + 0.008 * s.pct) * S;
+          ctx.fillStyle = col + hex(k); ctx.strokeStyle = "#0b1118" + hex(k); ctx.lineWidth = 0.002 * S;
+          ctx.beginPath(); ctx.arc(x, y, d, 0, 7); ctx.fill(); ctx.stroke();
+          top = y - d;
+        }
+        hits.push({ x, y, r: hitR, ab: a.def.id, i });
+        if (on && (n < 6 || focus)) labels.push({ x, y: top, col, text: pc(s), rank: n, ab: a.def.id, i });
+      }
+    }
+    // Percentages last, best spots first, skipping any that would land on top of another.
+    const taken = [], h = 0.023 * S;
+    ctx.font = `700 ${Math.round(0.0155 * S)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const l of labels.sort((a, b) => a.rank - b.rank)) {
+      const w = ctx.measureText(l.text).width + 0.012 * S;
+      const spot = [l.y - h * 0.8, l.y + h * 1.4, l.y - h * 1.9].map(cy => ({ x0: l.x - w / 2, y0: cy - h / 2, x1: l.x + w / 2, y1: cy + h / 2 }))
+        .find(b => !taken.some(t => b.x0 < t.x1 && b.x1 > t.x0 && b.y0 < t.y1 && b.y1 > t.y0));
+      if (!spot) continue;
+      taken.push(spot);
+      ctx.fillStyle = "#0b1118e6"; ctx.strokeStyle = l.col; ctx.lineWidth = 0.0016 * S;
+      ctx.beginPath(); ctx.roundRect(spot.x0, spot.y0, w, h, h / 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.fillText(l.text, l.x, (spot.y0 + spot.y1) / 2 + 0.001 * S);
+      hits.push({ x: l.x, y: (spot.y0 + spot.y1) / 2, r: Math.max(w, h) / 2, ab: l.ab, i: l.i });
+    }
+  }
+
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const usually = s => (s.uses.every(u => u.post) ? "after plant" : s.t < 0 ? "set in buy phase" : `around ${clock(s.t)} in`);
+
+  function pickSpot(ab, i) {
+    const a = spotsNow().find(x => x.def.id === ab), s = a?.spots[i];
+    if (!s || (focus && focus.ab === ab && focus.i === i)) { focus = null; hidePick(); renderSpotList(); dirty = true; return; }
+    focus = { ab, i };
+    const box = $("stPick"); box.hidden = false; box.classList.add("spot");
+    box.querySelector("b").textContent = `${a.def.agent} ${a.def.name}`;
+    box.querySelector("span").textContent = `${s.rounds} of ${a.of} rounds · ${usually(s)}`;
+    box.querySelector("button").hidden = true;
+    const wrap = box.querySelector(".st-rounds"); wrap.innerHTML = "";
+    const all = shown(false);
+    for (const u of s.seen.slice(0, 12)) {
+      const b = document.createElement("button"); b.type = "button";
+      b.textContent = `M${all.indexOf(u.m) + 1} R${u.r.index + 1}`; b.title = "Watch this round";
+      b.onclick = () => openRound(u.m, u.at + 1);
+      wrap.appendChild(b);
+    }
+    if (s.seen.length > 12) wrap.appendChild(document.createTextNode(`+${s.seen.length - 12} more`));
+    renderSpotList(); dirty = true;
+  }
+
+  async function openRound(m, time) {
+    hidePick(); busy("Opening that round…");
+    try { await watch(await gunzip(m.raw), time); } finally { busy(""); }
+  }
+
+  function renderSpotList() {
+    const box = $("stSpotList");
+    box.hidden = F.mode !== "spots" || !matches.length;
+    if (box.hidden) return;
+    const data = spotsNow().filter(a => F.picks.has(a.def.id));
+    const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const at = box.scrollTop; box.innerHTML = "";
+    const n = shown().length, side = F.side === "def" ? "defense" : "attack";
+    box.appendChild(el("p", "sl-note" + (n < 3 ? " warn" : ""), n < 3
+      ? `Only ${n} ${n === 1 ? "match" : "matches"} here. Add more before you trust a pattern.`
+      : `${n} matches · ${side} · ${rounds().length} rounds`));
+    if (!data.length) box.appendChild(el("p", "sl-note", F.picks.size ? `Nothing found for that on ${side} with these filters.` : "Pick an ability to see where it usually goes."));
+    for (const a of data) {
+      const head = el("div", "sl-head"); head.style.setProperty("--c", abColors.get(a.def.id));
+      head.appendChild(el("b", "", `${a.def.agent} ${a.def.name}`));
+      head.appendChild(el("span", "", `used in ${a.used} of ${a.of} ${side} rounds with ${a.def.agent}`));
+      box.appendChild(head);
+      const list = visible(a);
+      list.slice(0, 8).forEach((s, k) => {
+        const i = a.spots.indexOf(s), b = el("button", "sl-row" + (focus && focus.ab === a.def.id && focus.i === i ? " on" : ""));
+        b.type = "button";
+        b.appendChild(el("strong", "", pc(s)));
+        b.appendChild(el("span", "", `${s.rounds} of ${a.of} rounds · ${usually(s)}`));
+        b.onclick = () => pickSpot(a.def.id, i);
+        box.appendChild(b);
+      });
+      if (!list.length) box.appendChild(el("p", "sl-note", "No spot used more than once. They mix it up."));
+      const hidden = a.spots.length - list.length;
+      if (hidden) box.appendChild(el("p", "sl-note", `${hidden} one-off ${hidden === 1 ? "spot" : "spots"} hidden`));
+    }
+    box.scrollTop = at;
+  }
+
+  // The ability buttons, grouped by agent. Colours stay with an ability whichever side is shown.
+  function renderAbilities() {
+    const ever = summarize(shown().flatMap(m => m.r.rounds.map(r => ({ m, r }))));
+    abColors = new Map(ever.map((a, i) => [a.def.id, PALETTE[i % PALETTE.length]]));
+    const now = spotsNow();
+    if (!started && now.length) { started = true; F.picks.add([...now].sort((a, b) => b.used - a.used)[0].def.id); }
+    const have = new Set(now.map(a => a.def.id));
+    const byAgent = new Map();
+    for (const d of CATALOG) if (abColors.has(d.id) && (have.has(d.id) || F.picks.has(d.id))) byAgent.set(d.agent, [...(byAgent.get(d.agent) || []), d]);
+    const wrap = $("stAbils"); wrap.innerHTML = "";
+    const redraw = () => { focus = null; hidePick(); renderAbilities(); renderSpotList(); dirty = true; };
+    for (const [agent, defs] of byAgent) {
+      const row = document.createElement("div"); row.className = "ab-row";
+      const who = document.createElement("button"); who.type = "button"; who.className = "ab-agent"; who.textContent = agent; who.title = `Show or hide all of ${agent}'s`;
+      who.onclick = () => { const all = defs.every(d => F.picks.has(d.id)); for (const d of defs) all ? F.picks.delete(d.id) : F.picks.add(d.id); redraw(); };
+      row.appendChild(who);
+      const chips = document.createElement("div"); chips.className = "chips";
+      for (const d of defs) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (F.picks.has(d.id) ? " on" : "") + (have.has(d.id) ? "" : " none");
+        b.style.setProperty("--c", abColors.get(d.id)); b.textContent = d.name; b.setAttribute("aria-pressed", F.picks.has(d.id));
+        b.onclick = () => { F.picks.has(d.id) ? F.picks.delete(d.id) : F.picks.add(d.id); redraw(); };
+        chips.appendChild(b);
+      }
+      row.appendChild(chips); wrap.appendChild(row);
+    }
+    const team = new Set(shown().flatMap(m => m.r.players.filter(p => p.team === m.team).map(p => p.agent)));
+    const none = [...team].filter(a => !ever.some(e => e.def.agent === a));
+    $("stNoData").textContent = none.length ? `Nothing to show for ${none.join(", ")}: no placements found in these replays.` : "";
+    $("stClear").hidden = !F.picks.size;
+  }
+
+  function renderMode() {
+    const spots = F.mode === "spots";
+    for (const b of $("stMode").children) b.classList.toggle("on", b.dataset.mode === F.mode);
+    $("stPlayOpts").hidden = spots; $("stSpotOpts").hidden = !spots; $("stClock").hidden = spots;
+    $("stackView").classList.toggle("spots", spots);
+    if (spots && matches.length) renderAbilities();
+    renderSpotList();
+  }
+
   function draw() {
     ctx.fillStyle = "#0f1419"; ctx.fillRect(0, 0, S, S);
     dots = [];
     if (!view) return;
     if (view.image) ctx.drawImage(view.image, 0, 0, S, S);
+    if (F.mode === "spots") { drawSpots(); return; }
     const list = rounds();
     if (F.heat) drawHeat(list);
     if (F.util) drawUtility(list);
@@ -310,6 +478,7 @@ export function makeStack({ read, watch, onChange, toast }) {
       chips.appendChild(b);
     }
     for (const b of $("stSide").children) b.classList.toggle("on", b.dataset.side === F.side);
+    spotsKey = ""; focus = null; renderMode();
     $("stEmpty").hidden = !!matches.length;
     $("stBody").hidden = !matches.length;
     $("stBusy").hidden = !busyMsg; $("stBusy").lastElementChild.textContent = busyMsg;
@@ -361,9 +530,19 @@ export function makeStack({ read, watch, onChange, toast }) {
   }
 
   // ---- clicking a dot: which round is that? ----------------------------------------------
-  function hidePick() { $("stPick").hidden = true; }
+  function hidePick() {
+    const box = $("stPick"); box.hidden = true; box.classList.remove("spot");
+    box.querySelector("button").hidden = false; box.querySelector(".st-rounds").innerHTML = "";
+  }
   canvas.addEventListener("click", e => {
     const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left) * canvas.width / b.width, y = (e.clientY - b.top) * canvas.height / b.height;
+    if (F.mode === "spots") {
+      let hit = null, near = Infinity;
+      // The smallest thing under the finger wins, so a dot inside a big circle can still be picked.
+      for (const h of hits) { const dist = Math.hypot(h.x - x, h.y - y); if (dist <= Math.max(h.r, 14 * (window.devicePixelRatio || 1)) && h.r + dist < near) { hit = h; near = h.r + dist; } }
+      if (hit) pickSpot(hit.ab, hit.i); else { focus = null; hidePick(); renderSpotList(); dirty = true; }
+      return;
+    }
     let best = null, bd = Math.max(0.022 * S, 14 * (window.devicePixelRatio || 1));
     for (const d of dots) { const dist = Math.hypot(d.x - x, d.y - y); if (dist < bd) { best = d; bd = dist; } }
     if (!best) { hidePick(); return; }
@@ -372,10 +551,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     box.hidden = false;
     box.querySelector("b").textContent = `${best.p.agent}${best.mine ? "" : " (other team)"}`;
     box.querySelector("span").textContent = `Match ${n} · Round ${best.r.index + 1} · ${BUY_NAME[buyType(best.m, best.r, best.m.team)]}`;
-    box.querySelector("button").onclick = async () => {
-      hidePick(); busy("Opening that round…");
-      try { await watch(await gunzip(best.m.raw), clockOf(best.r)); } finally { busy(""); }
-    };
+    box.querySelector("button").onclick = () => openRound(best.m, clockOf(best.r));
   });
 
   // ---- controls --------------------------------------------------------------------------
@@ -388,7 +564,13 @@ export function makeStack({ read, watch, onChange, toast }) {
   };
   $("stMapSel").onchange = e => { F.map = e.target.value; F.agent = ""; refresh(); };
   for (const b of $("stSide").children) b.onclick = () => { F.side = b.dataset.side; refresh(); };
-  $("stBuy").onchange = e => { F.buy = e.target.value; hidePick(); dirty = true; };
+  $("stBuy").onchange = e => { F.buy = e.target.value; hidePick(); focus = null; renderMode(); dirty = true; };
+  for (const b of $("stMode").children) b.onclick = () => {
+    F.mode = b.dataset.mode; playing = false; $("stPlay").textContent = "▶"; focus = null; hidePick(); renderMode(); dirty = true;
+  };
+  $("stWhen").onchange = e => { F.when = e.target.value; focus = null; hidePick(); renderMode(); dirty = true; };
+  $("stOnce").onchange = e => { F.once = e.target.checked; focus = null; hidePick(); renderSpotList(); dirty = true; };
+  $("stClear").onclick = () => { F.picks.clear(); focus = null; hidePick(); renderMode(); dirty = true; };
   for (const [id, k] of [["stUtil", "util"], ["stTrails", "trails"], ["stDeaths", "deaths"], ["stHeat", "heat"], ["stOpp", "opp"]]) {
     $(id).checked = F[k];
     $(id).onchange = e => { F[k] = e.target.checked; heatKey = ""; dirty = true; };
@@ -396,7 +578,7 @@ export function makeStack({ read, watch, onChange, toast }) {
   window.addEventListener("resize", () => { if (open) resize(); });
   new ResizeObserver(() => { if (open) resize(); }).observe($("stStage"));
   window.addEventListener("keydown", e => {
-    if (!open || e.target.tagName === "SELECT" || e.target.tagName === "BUTTON" || (e.target.tagName === "INPUT" && e.target.type !== "range")) return;
+    if (!open || F.mode === "spots" || e.target.tagName === "SELECT" || e.target.tagName === "BUTTON" || (e.target.tagName === "INPUT" && e.target.type !== "range")) return;
     const nudge = d => { e.preventDefault(); T = Math.max(FROM, Math.min(TO, T + d)); slider.value = T; hidePick(); dirty = true; };
     if (e.code === "Space") { e.preventDefault(); $("stPlay").click(); }
     else if (e.key === "ArrowRight" && e.target !== slider) nudge(5);

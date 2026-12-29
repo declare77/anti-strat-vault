@@ -8,8 +8,8 @@
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
 </script>
-<script src="brand.js?v=20261228a"></script>
-<link rel="stylesheet" href="style.css?v=20261228a">
+<script src="brand.js?v=20261229a"></script>
+<link rel="stylesheet" href="style.css?v=20261229a">
 </head>
 <body class="empty">
 <header class="top">
@@ -163,12 +163,23 @@
     <div class="st-saved" id="stSaved" hidden></div>
     <p class="st-busy" id="stBusy" hidden><i class="spin" aria-hidden="true"></i><span></span></p>
     <div id="stBody" hidden>
+      <div class="st-field"><div class="seg" id="stMode"><button type="button" data-mode="play">Play rounds</button><button type="button" data-mode="spots">Usual spots</button></div></div>
       <label class="st-field"><span>Map</span><select id="stMapSel"></select></label>
       <div class="st-field"><span>Side</span>
         <div class="seg" id="stSide"><button type="button" data-side="def">Defense</button><button type="button" data-side="atk">Attack</button></div></div>
       <label class="st-field"><span>Buy</span><select id="stBuy">
         <option value="">All rounds</option><option value="pistol">Pistol</option><option value="eco">Eco</option>
         <option value="half">Half buy</option><option value="full">Full buy</option></select></label>
+      <div id="stSpotOpts" hidden>
+        <div class="st-field"><span>Abilities</span><div id="stAbils"></div>
+          <p class="st-nodata" id="stNoData"></p>
+          <button type="button" class="st-link" id="stClear">Clear all</button></div>
+        <label class="st-field"><span>When it goes down</span><select id="stWhen">
+          <option value="any">Any time</option><option value="early">Setup (buy phase and first 10s)</option>
+          <option value="mid">Mid round</option><option value="post">After plant</option></select></label>
+        <label class="st-check"><input type="checkbox" id="stOnce"> Show one-off spots</label>
+      </div>
+      <div id="stPlayOpts">
       <div class="st-field"><span>Agent</span><div class="chips" id="stAgents"></div></div>
       <div class="toggles st-toggles">
         <label class="tog"><input type="checkbox" id="stUtil"><span>Utility</span></label>
@@ -177,15 +188,19 @@
         <label class="tog"><input type="checkbox" id="stDeaths"><span>Deaths</span></label>
         <label class="tog"><input type="checkbox" id="stOpp"><span>Opponents</span></label>
       </div>
+      </div>
       <ul class="st-matches" id="stMatches"></ul>
     </div>
   </aside>
   <div class="st-main">
+    <div class="st-row">
     <div class="st-stage" id="stStage">
       <canvas id="stCanvas" role="img" aria-label="Stacked rounds on the minimap"></canvas>
-      <div class="st-pick" id="stPick" hidden><b></b><span></span><button type="button" class="btn">Watch this round</button></div>
+      <div class="st-pick" id="stPick" hidden><b></b><span></span><button type="button" class="btn">Watch this round</button><div class="st-rounds"></div></div>
     </div>
-    <div class="st-clock">
+    <aside class="st-spotlist" id="stSpotList" aria-label="Usual spots" hidden></aside>
+    </div>
+    <div class="st-clock" id="stClock">
       <button type="button" class="btn icon play" id="stPlay" title="Play / pause (space)">▶</button>
       <div class="st-track">
         <div class="st-read"><b id="stTime"></b><span id="stCount"></span></div>
@@ -198,6 +213,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/main.js?v=20261228a"></script>
+<script type="module" src="js/main.js?v=20261229a"></script>
 </body>
 </html>
