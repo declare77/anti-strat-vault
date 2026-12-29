@@ -1,10 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229c";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229c";
-import { makeRenderer } from "./render.js?v=20261229c";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229c";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261229c";
-import * as Lib from "./library.js?v=20261229c";
-import { makeStack } from "./stack.js?v=20261229c";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229d";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229d";
+import { makeRenderer } from "./render.js?v=20261229d";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229d";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261229d";
+import * as Lib from "./library.js?v=20261229d";
+import { makeStack } from "./stack.js?v=20261229d";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -616,7 +616,7 @@ if (window.parent !== window) {
   $("vaultBtn").hidden = false; $("vaultBtn").onclick = () => toVault({ type: "asv-sidebar" });
   $("stratbookBtn").hidden = false; $("stratbookBtn").onclick = () => toVault({ type: "asv-stratbook" });
 }
-const FEATURE_TEXT = { stack: "Stacking rounds", save: "Keeping replays in your Stratbook", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
+const FEATURE_TEXT = { stack: "Scout", save: "Keeping replays in your Stratbook", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
 const askUpgrade = feature => toVault({ type: "asv-upgrade", need: BRAND.plans?.[feature] || "solo", feature: FEATURE_TEXT[feature] || "This feature" });
 for (const el of document.querySelectorAll("[data-brand=name]")) el.textContent = BRAND.name;
 

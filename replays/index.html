@@ -8,8 +8,8 @@
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
 </script>
-<script src="brand.js?v=20261229c"></script>
-<link rel="stylesheet" href="style.css?v=20261229c">
+<script src="brand.js?v=20261229d"></script>
+<link rel="stylesheet" href="style.css?v=20261229d">
 </head>
 <body class="empty">
 <header class="top">
@@ -17,7 +17,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Menu</span></button>
   <button class="btn ghost stratbookbtn" id="stratbookBtn" hidden title="Leave Replay Room and go back to your strats">← Stratbook</button>
     <button class="btn ghost back" id="closeBtn" title="Back to the replay start page">← All replays</button>
-  <button class="btn ghost" id="stackBackBtn" hidden title="Back to the stacked rounds">← Stacked rounds</button>
+  <button class="btn ghost" id="stackBackBtn" hidden title="Back to Scout">← Scout</button>
   <div class="matchinfo" id="matchInfo"></div>
   <div class="actions">
     <button class="btn ghost" id="pinBtn" title="Put everyone's position at this moment on a strat in your Stratbook, as a map diagram">
@@ -58,7 +58,7 @@
     </label>
 
     <button type="button" class="stackcta" id="stackCta">
-      <span><strong>Stack rounds <em>New</em></strong>
+      <span><strong>Scout <em>New</em></strong>
       <span>Load several matches on one map and see where a team stands and what utility they use, every round at once.</span></span>
       <i aria-hidden="true">→</i>
     </button>
@@ -154,10 +154,10 @@
   </div>
 </footer>
 
-<!-- Stacked rounds: several matches on one map, played on one clock -->
+<!-- Scout: several matches on one map, played on one clock -->
 <section class="stackview" id="stackView">
   <aside class="st-panel">
-    <h2>Stacked rounds</h2>
+    <h2>Scout</h2>
     <p class="st-empty" id="stEmpty">Add two or more replays from the same map. Scrims, Premier or your own matches.</p>
     <label class="btn st-add">Add replays<input type="file" id="stFiles" accept=".vrf,.json" multiple hidden></label>
     <div class="st-saved" id="stSaved" hidden></div>
@@ -195,7 +195,7 @@
   <div class="st-main">
     <div class="st-row">
     <div class="st-stage" id="stStage">
-      <canvas id="stCanvas" role="img" aria-label="Stacked rounds on the minimap"></canvas>
+      <canvas id="stCanvas" role="img" aria-label="Scout: rounds on the minimap"></canvas>
       <div class="st-pick" id="stPick" hidden><b></b><span></span><button type="button" class="btn">Watch this round</button><div class="st-rounds"></div></div>
     </div>
     <aside class="st-spotlist" id="stSpotList" aria-label="Usual spots" hidden></aside>
@@ -213,6 +213,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/main.js?v=20261229c"></script>
+<script type="module" src="js/main.js?v=20261229d"></script>
 </body>
 </html>

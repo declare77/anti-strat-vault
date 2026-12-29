@@ -1,10 +1,10 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229c";
-import { findMap, agentIcons } from "./assets.js?v=20261229c";
-import { gzip, gunzip } from "./library.js?v=20261229c";
-import { CATALOG, summarize } from "./spots.js?v=20261229c";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229d";
+import { findMap, agentIcons } from "./assets.js?v=20261229d";
+import { gzip, gunzip } from "./library.js?v=20261229d";
+import { CATALOG, summarize } from "./spots.js?v=20261229d";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -482,7 +482,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     $("stEmpty").hidden = !!matches.length;
     $("stBody").hidden = !matches.length;
     $("stBusy").hidden = !busyMsg; $("stBusy").lastElementChild.textContent = busyMsg;
-    onChange(matches.length ? `${maps.get(F.map)?.name || ""} · ${shown().length} of ${shown(false).length} matches stacked` : "");
+    onChange(matches.length ? `${maps.get(F.map)?.name || ""} · ${shown().length} of ${shown(false).length} matches` : "");
     const need = [...new Set(matches.flatMap(m => m.r.players.map(p => p.agent)))].filter(a => !icons[a]);
     if (need.length) agentIcons(need).then(got => { Object.assign(icons, got); dirty = true; });
   }
@@ -509,7 +509,7 @@ export function makeStack({ read, watch, onChange, toast }) {
       const list = [...files];
       let skipped = 0;
       for (const [i, file] of list.entries()) {
-        if (matches.length >= MAX_MATCHES) { toast(`Up to ${MAX_MATCHES} matches can be stacked at once.`); break; }
+        if (matches.length >= MAX_MATCHES) { toast(`Up to ${MAX_MATCHES} matches fit in Scout at once.`); break; }
         busy(list.length > 1 ? `Reading replay ${i + 1} of ${list.length}…` : "Reading the replay…");
         try {
           const raw = await read(file);
@@ -518,7 +518,7 @@ export function makeStack({ read, watch, onChange, toast }) {
         } catch (err) { toast(`Couldn't add ${file.name}: ${err.message}`, 8000); }
       }
       busy("");
-      if (skipped) toast(skipped === 1 ? "That match is already in the stack." : `${skipped} matches were already in the stack.`);
+      if (skipped) toast(skipped === 1 ? "That match is already in Scout." : `${skipped} matches were already in Scout.`);
       refresh();
     }).catch(err => { busy(""); console.error(err); });
     return queue;
