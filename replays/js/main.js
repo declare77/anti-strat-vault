@@ -1,10 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229g";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229g";
-import { makeRenderer } from "./render.js?v=20261229g";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229g";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261229g";
-import * as Lib from "./library.js?v=20261229g";
-import { makeStack } from "./stack.js?v=20261229g";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229h";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229h";
+import { makeRenderer } from "./render.js?v=20261229h";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229h";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261229h";
+import * as Lib from "./library.js?v=20261229h";
+import { makeStack } from "./stack.js?v=20261229h";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -749,6 +749,12 @@ function momentSnapshot() {
       addLine(UV(o.x - Math.cos(a) * h, o.y - Math.sin(a) * h), UV(o.x + Math.cos(a) * h, o.y + Math.sin(a) * h));
     }
     if (st.kind === "viperwall") continue; // Viper's wall goes on the strat as its line only, no icon
+    if (st.kind === "none") continue;
+    if (st.kind === "wave") {
+      const a = (pos.yaw + 90) * Math.PI / 180, h = st.r;
+      addLine(UV(pos.x - Math.cos(a) * h, pos.y - Math.sin(a) * h), UV(pos.x + Math.cos(a) * h, pos.y + Math.sin(a) * h));
+      continue;
+    }
     const pair = trapPair(R, o);
     if (pair) { // Cypher's Trapwire: one line between its anchors and one Trapwire icon in the middle
       if (!pair.lead) continue;

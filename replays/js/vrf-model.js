@@ -1,4 +1,4 @@
-import { isSidearm } from "./agents-data.js?v=20261229g";
+import { isSidearm } from "./agents-data.js?v=20261229h";
 // Turns the WASM parser's raw extraction (wasm/src/lib.rs) into replay schema v1.
 // Pure functions only, so it runs in the worker and in Node tests alike.
 
@@ -372,6 +372,10 @@ export function buildReplay(raw, opts = {}) {
     const l = pawnPath.get(mv[i]);
     if (l && mv[i + 2] >= HIDDEN && mv[i + 3] >= HIDDEN) l.push([mv[i + 1] / 1000, mv[i + 2], mv[i + 3], mv[i + 4]]);
   }
+  // Harbor's wave (his ult) is pushed straight ahead: the replay records how many anchors,
+  // 2 m apart, each piece has travelled. Stopping it early just stops that number climbing.
+  const along = new Map();
+  for (const [t, o, a] of raw.plAlong || []) { const l = along.get(o) || []; l.push([t / 1000, a / 100]); along.set(o, l); }
   const placed = [];
   for (const [t, o, x, y, yaw] of raw.plOpen || []) {
     const k = plKind[o]; if (!k) continue;
@@ -379,6 +383,11 @@ export function buildReplay(raw, opts = {}) {
     placed.push({ t0: t / 1000, t1: plEnd.get(o) ?? null, x, y, yaw: yaw == null || yaw === -999 ? null : yaw,
       code, folder, cls, by: plThrower.get(o) || null, life: plLife.get(o) || null, pts: plPts.get(o) || null,
       ...(pawnPath.get(o)?.length ? { path: pawnPath.get(o).sort((a, b) => a[0] - b[0]) } : {}) });
+    const moved = along.get(o), p = placed[placed.length - 1];
+    if (moved && p.yaw != null) {
+      const dx = Math.cos(p.yaw * Math.PI / 180) * 200, dy = Math.sin(p.yaw * Math.PI / 180) * 200;
+      p.path = [[p.t0, x, y, p.yaw], ...moved.map(([at, a]) => [at, x + dx * a, y + dy * a, p.yaw])];
+    }
   }
   placed.sort((a, b) => a.t0 - b.t0);
   // Gekko's Dizzy: the replay keeps where she was thrown and, as her globule, where she landed

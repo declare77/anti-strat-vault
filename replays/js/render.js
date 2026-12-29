@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261229g";
-import { ARENA } from "./sample.js?v=20261229g";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261229h";
+import { ARENA } from "./sample.js?v=20261229h";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -256,6 +256,17 @@ export function makeRenderer(canvas) {
         // Blocks sight once it has formed (Cyber Cage grows in; most smokes are up as they land).
         const k = st.grow ? Math.min(1, Math.max(0, age / st.grow)) : 1;
         if (k > 0.5) sight.circles.push([x, y, unit(p.x, p.y, st.r) * (st.grow ? 0.6 + 0.4 * k : 1)]);
+      }
+      if (st.kind === "none") continue;
+      if (st.kind === "wave") { // one piece of Harbor's ult, across the way it is being pushed
+        if (pass !== 0) continue;
+        const a = (pos.yaw + 90) * Math.PI / 180, h = st.r * G, dx = Math.cos(a) * h, dy = Math.sin(a) * h;
+        const ends = [...px(pos.x - dx, pos.y - dy), ...px(pos.x + dx, pos.y + dy)];
+        ctx.lineCap = "round";
+        for (const [w, c] of [[Math.max(unit(p.x, p.y, 220), 0.016 * S), "#2fa8ff55"], [Math.max(unit(p.x, p.y, 80), 0.007 * S), "#6fcbffee"]]) {
+          ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ends[0], ends[1]); ctx.lineTo(ends[2], ends[3]); ctx.stroke();
+        }
+        continue;
       }
       if (pass === 0 && pos.moving) {
         // Moving pawns (drones, Wingman, Prowler): the last 3 s of their path as a faint trail.

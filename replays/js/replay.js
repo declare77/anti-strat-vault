@@ -19,7 +19,7 @@
 //   assists?: { [playerId]: { t: [...], n: [...] } }       // running total
 //   abilities?: { [playerId]: { [abilityClass]: { res: { t, n }, cd: [[start, end|null]] } } }
 // }
-import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261229g";
+import { isSidearm, ULT_COST, ABILITIES, buySeconds, OT_START, drawVotesNeeded } from "./agents-data.js?v=20261229h";
 
 export function normalize(raw) {
   if (!raw || raw.version !== 1) throw new Error("Unsupported replay data (expected version 1).");
@@ -457,6 +457,9 @@ const PLACED_STYLE = [
   [/SmokeScreen/, { kind: "viperwall", r: 6000 }], // Viper's Toxic Screen: up to 60 m long
   // Harbor's High Tide: the same kind of wall as Viper's, but curved along wherever he steered it.
   [/Mage_Q_WallManager/, { kind: "viperwall", r: 0, water: true, gap: 3000 }],
+  // Harbor's ult: a 20 m wall of five 4 m pieces that he pushes forward.
+  [/Mage_X_TidalWave_Chunk/, { kind: "wave", r: 200 }],
+  [/Mage_X_TidalWave/, { kind: "none" }], // the cast itself: its pieces are what show
   [/SonarPing/, { kind: "pulse", r: 3000 }],
   [/SonarBolt/, { kind: "recon", r: 3000 }], // Sova's Recon Bolt: reveals within 30 m, two scans
   [/RevealDart/, { kind: "scan", r: 600 }],
@@ -517,7 +520,7 @@ export function placedArt(replay, p) {
   let a = name && agent ? ART.find(e => sqz(e.agent) === agent && sqz(e.name) === name) : null;
   a ??= ART.find(e => e.code && new RegExp(`^(${e.code})$`).test(p.code) && e.re.test(p.cls) && (!agent || sqz(e.agent) === agent));
   a ??= ART.find(e => !e.code && e.re.test(p.cls));
-  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261229g` } : null);
+  return (p._art = a ? { ...a, src: `img/abil/${a.img}.png?v=20261229h` } : null);
 }
 // Cypher's Trapwire comes as its two anchors, one on each wall; a Cyber Cage is one object.
 // Names can't tell them apart (the replay's names for them aren't reliable here), but charges

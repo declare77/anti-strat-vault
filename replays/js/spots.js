@@ -1,6 +1,6 @@
 // "Usual spots": where a team puts each ability, counted over every round that passes the
 // filters. Pure data (no page, no drawing), so it can be checked in Node.
-import { buyEnd, isDead, stateAt, wallRuns } from "./replay.js?v=20261229g";
+import { buyEnd, isDead, stateAt, wallRuns } from "./replay.js?v=20261229h";
 
 // Only abilities whose replay object marks where they were put (or where they landed).
 // size: radius drawn on the map; group: how close two uses must be to count as one spot
@@ -29,6 +29,7 @@ export const CATALOG = [
   A("Jett", "Cloudburst", /Wushu_4_SmokeZone$/, "smoke", 335, 300),
   A("Astra", "Nebula", /Rift_.*(Smoke|Nebula)/, "smoke", 475, 350),
   A("Harbor", "High Tide", /Mage_Q_WallManager$/, "wall", 0, 500),
+  A("Harbor", "Reckoning", /Mage_X_TidalWave$/, "wall", 0, 500),
   A("Harbor", "Cove", /Mage_.*(Cove|WorldSmoke)/, "smoke", 460, 350),
   A("Miks", "Waveform", /Iris_E_Smoke$/, "smoke", 472, 350),
   A("Viper", "Poison Cloud", /Pandemic_4_SmokeZone$/, "smoke", 450, 250),

@@ -1,10 +1,10 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229g";
-import { findMap, agentIcons } from "./assets.js?v=20261229g";
-import { gzip, gunzip } from "./library.js?v=20261229g";
-import { CATALOG, summarize } from "./spots.js?v=20261229g";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229h";
+import { findMap, agentIcons } from "./assets.js?v=20261229h";
+import { gzip, gunzip } from "./library.js?v=20261229h";
+import { CATALOG, summarize } from "./spots.js?v=20261229h";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -139,7 +139,13 @@ export function makeStack({ read, watch, onChange, toast }) {
         if (pit) { ctx.fillStyle = "#3ccf5e22"; ctx.beginPath(); ctx.arc(x, y, unit(p.x, p.y, 900), 0, 7); ctx.fill(); continue; }
         if (/markers?|star/i.test(p.cls) && /^rift$/i.test(p.code || "")) continue; // Astra's unused stars
         const st = placedStyle(p), art = placedArt(m.r, p);
-        if (st.kind === "smoke") {
+        if (st.kind === "none") continue;
+        if (st.kind === "wave") {
+          const a = (pos.yaw + 90) * Math.PI / 180;
+          ctx.strokeStyle = "#6fcbff88"; ctx.lineWidth = 0.007 * S; ctx.lineCap = "round"; ctx.beginPath();
+          ctx.moveTo(...px(pos.x - Math.cos(a) * st.r, pos.y - Math.sin(a) * st.r));
+          ctx.lineTo(...px(pos.x + Math.cos(a) * st.r, pos.y + Math.sin(a) * st.r)); ctx.stroke();
+        } else if (st.kind === "smoke") {
           const rr = unit(p.x, p.y, st.r);
           ctx.fillStyle = "#c9d2dc26"; ctx.strokeStyle = col + "aa"; ctx.lineWidth = 0.0022 * S;
           ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke();
