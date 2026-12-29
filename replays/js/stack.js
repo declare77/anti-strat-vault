@@ -1,10 +1,10 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229h";
-import { findMap, agentIcons } from "./assets.js?v=20261229h";
-import { gzip, gunzip } from "./library.js?v=20261229h";
-import { CATALOG, summarize } from "./spots.js?v=20261229h";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229i";
+import { findMap, agentIcons } from "./assets.js?v=20261229i";
+import { gzip, gunzip } from "./library.js?v=20261229i";
+import { CATALOG, summarize } from "./spots.js?v=20261229i";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
