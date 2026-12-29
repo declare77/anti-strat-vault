@@ -1,41 +1,48 @@
-// The test page around parse.js: get frames (file, shared tab or screenshots), read them, show what was found.
-import * as P from "./parse.js?v=20261229j";
+// The test page: get frames (video file, shared tab or screenshots), find the still minimap,
+// read it, and count usual spots over every VOD kept in this browser.
+import * as P from "./parse.js?v=20261229k";
+import * as F from "./find.js?v=20261229k";
+import * as E from "./events.js?v=20261229k";
+import { cluster } from "../js/spots.js?v=20261229k";
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
 const seconds = t => t.trim().split(":").reduce((a, p) => a * 60 + (parseFloat(p) || 0), 0);
-const COLOURS = { teal: "#35e0c0", red: "#ff4655" };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const COLOURS = ["#35e0c0", "#ff4655"], NEUTRAL = "#d5dde5";
 
 let source = null;            // { kind: "file" | "tab" | "shots", el, w, h }
-let box = null;               // the minimap on the source frame, in source pixels
+let box = null;               // where the top left of the game is on the source, in source pixels
 let models = {}, pictures = {};
-let result = null, stop = false, playing = null;
+let stop = false, label = "";
 
 const video = document.createElement("video");
 video.muted = true; video.playsInline = true; video.preload = "auto";
 
-for (const m of P.MAPS) $("map").add(new Option(m[0].toUpperCase() + m.slice(1), m));
+for (const m of P.MAPS) $("map").add(new Option(cap(m), m));
 
 // --- the source and the box on it ----------------------------------------------------
-function useSource(kind, el, w, h) {
-  source = { kind, el, w, h };
-  const k = w / 1920;
-  box = { x: P.VCT_PANEL.x * k, y: P.VCT_PANEL.y * k, w: P.VCT_PANEL.w * k };
+const boxH = () => box.w * F.RH / F.RW;
+const panelOnly = () => source.kind === "shots" && Math.abs(source.w / source.h - P.W / P.H) < 0.06;
+function useSource(kind, element, w, h) {
+  source = { kind, el: element, w, h };
+  box = { x: 0, y: 0, w: F.RW * w / 1920 };
   $("setup").classList.remove("hide");
   $("seekRow").classList.toggle("hide", kind === "tab");
   $("rangeRow").classList.toggle("hide", kind !== "file");
   $("status").textContent = "";
+  $("crop").getContext("2d").clearRect(0, 0, P.W, P.H);
   draw();
 }
-const boxH = () => box.w * P.H / P.W;
 function draw() {
   if (!source) return;
   const c = $("frame");
   if (c.width !== source.w) { c.width = source.w; c.height = source.h; }
   const g = c.getContext("2d");
   g.drawImage(source.el, 0, 0, source.w, source.h);
-  $("crop").getContext("2d").drawImage(source.el, box.x, box.y, box.w, boxH(), 0, 0, P.W, P.H);
+  if (panelOnly()) return;
   g.strokeStyle = "#ff4655"; g.lineWidth = Math.max(2, source.w / 500); g.strokeRect(box.x, box.y, box.w, boxH());
 }
 {
@@ -45,7 +52,7 @@ function draw() {
   c.addEventListener("pointerdown", e => { const [x, y] = at(e); grab = [x - box.x, y - box.y]; if (grab[0] < 0 || grab[1] < 0 || grab[0] > box.w || grab[1] > boxH()) grab = [box.w / 2, boxH() / 2]; c.setPointerCapture(e.pointerId); box.x = x - grab[0]; box.y = y - grab[1]; draw(); });
   c.addEventListener("pointermove", e => { if (!grab) return; const [x, y] = at(e); box.x = x - grab[0]; box.y = y - grab[1]; draw(); });
   c.addEventListener("pointerup", () => grab = null);
-  c.addEventListener("wheel", e => { e.preventDefault(); const k = e.deltaY < 0 ? 1.01 : 0.99; const cx = box.x + box.w / 2, cy = box.y + boxH() / 2; box.w *= k; box.x = cx - box.w / 2; box.y = cy - boxH() / 2; draw(); }, { passive: false });
+  c.addEventListener("wheel", e => { e.preventDefault(); box.w *= e.deltaY < 0 ? 1.01 : 0.99; draw(); }, { passive: false });
 }
 
 const seekTo = t => new Promise(done => {
@@ -60,8 +67,9 @@ $("videoFile").addEventListener("change", async e => {
   video.srcObject = null; video.src = URL.createObjectURL(file);
   try { await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = no; }); }
   catch { $("setup").classList.remove("hide"); $("status").textContent = "This browser can't play that video."; return; }
+  label = file.name;
   $("seek").max = video.duration; $("seek").value = 0;
-  $("to").value = clock(Math.min(100, video.duration));
+  $("from").value = "0:00"; $("to").value = clock(video.duration);
   useSource("file", video, video.videoWidth, video.videoHeight);
 });
 
@@ -74,6 +82,7 @@ $("shareBtn").addEventListener("click", async () => {
   stopShare();
   video.removeAttribute("src"); video.srcObject = stream; await video.play();
   stream.getVideoTracks()[0].addEventListener("ended", () => stop = true);
+  label = "Shared tab " + new Date().toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   useSource("tab", video, video.videoWidth, video.videoHeight);
 });
 // A shared tab changes under us: keep the preview fresh until reading starts.
@@ -85,10 +94,9 @@ $("shots").addEventListener("change", async e => {
   if (!files.length) return;
   stopShare();
   shots = await Promise.all(files.map(f => createImageBitmap(f)));
+  label = files[0].name;
   $("seek").max = shots.length - 1; $("seek").step = 1; $("seek").value = 0;
   useSource("shots", shots[0], shots[0].width, shots[0].height);
-  // A screenshot of just the minimap is used whole.
-  if (Math.abs(source.w / source.h - P.W / P.H) < 0.06) { box = { x: 0, y: 0, w: source.w }; draw(); }
 });
 
 $("seek").addEventListener("input", async () => {
@@ -110,54 +118,69 @@ async function model(name) {
   return models[name] = P.mapModel(name, g.getImageData(0, 0, 1024, 1024).data);
 }
 
-const work = document.createElement("canvas"); work.width = P.W; work.height = P.H;
+const work = document.createElement("canvas"); work.width = F.RW; work.height = F.RH;
 const workG = work.getContext("2d", { willReadFrequently: true });
 function pixels() {
-  workG.drawImage(source.el, box.x, box.y, box.w, boxH(), 0, 0, P.W, P.H);
-  return workG.getImageData(0, 0, P.W, P.H).data;
+  workG.fillStyle = "#000"; workG.fillRect(0, 0, F.RW, F.RH);
+  // A screenshot of only the minimap goes where a broadcast would have it.
+  if (panelOnly()) workG.drawImage(source.el, 20, 30, P.W, P.H);
+  else workG.drawImage(source.el, box.x, box.y, box.w, boxH(), 0, 0, F.RW, F.RH);
+  return workG.getImageData(0, 0, F.RW, F.RH).data;
 }
+function preview(flat) { $("crop").getContext("2d").putImageData(new ImageData(flat, P.W, P.H), 0, 0); }
 
-async function findMap(px) {
-  const names = $("map").value ? [$("map").value] : P.MAPS;
-  let best = null;
-  for (const [i, n] of names.entries()) {
-    $("status").textContent = `Finding the map (${i + 1}/${names.length})`;
-    await sleep(0);
-    const fit = P.fitMap(px, await model(n));
-    if (!best || fit.score > best.score) best = fit;
-  }
-  return best.score >= 0.55 ? best : null;
+// Looks for the minimap. Only the picked map, or the one already found, to keep it quick.
+async function locate(px, last) {
+  const names = last ? [last.name] : $("map").value ? [$("map").value] : P.MAPS;
+  for (const n of names) await model(n);
+  return F.findMinimap(px, models, last ? { name: last.name, rots: [last.rot, (last.rot + 2) % 4] } : $("map").value ? { name: $("map").value } : {},
+    (i, n) => { if (!last) $("status").textContent = `Looking for the minimap (${i}/${n} maps)`; });
 }
 
 $("stopBtn").onclick = () => stop = true;
 $("readBtn").addEventListener("click", async () => {
   if (!source) return;
-  clearInterval(playing); playing = null; stop = false;
+  stop = false;
   $("readBtn").disabled = true; $("stopBtn").classList.remove("hide");
   const frames = [];
-  let fit = null, skipped = 0;
+  let fit = null, missed = 0, wait = 0, skipped = 0;
   const take = async t => {
     const px = pixels();
-    if (!fit) { fit = await findMap(px); if (!fit) { skipped++; return; } }
-    if (P.fitCheck(px, models[fit.name], fit) < 0.55) { skipped++; return; }
-    frames.push({ t, ...P.readFrame(px, models[fit.name], fit) });
+    if (!fit) {
+      // A menu or agent select has no minimap: try again a little later, not every frame.
+      if (wait-- > 0) { skipped++; return; }
+      fit = await locate(px);
+      if (!fit) { wait = source.kind === "shots" ? 0 : 15; skipped++; return; }
+    } else if (F.checkFit(px, models, fit) < 0.5) {
+      // Gone for a few frames: it may have flipped at the side swap.
+      const again = ++missed % 20 === 3 ? await locate(px, fit) : null;
+      if (!again) { skipped++; return; }
+      fit = again;
+    }
+    missed = 0;
+    const flat = F.straighten(px, fit);
+    preview(flat);
+    frames.push({ t, spawn: E.atSpawn(flat, fit.name), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot }) });
   };
   try {
     if (source.kind === "shots") {
-      for (const [i, s] of shots.entries()) { if (stop) break; source.el = s; await take(i * 2); $("status").textContent = `Read ${i + 1} of ${shots.length}`; await sleep(0); }
+      for (const [i, s] of shots.entries()) { if (stop) break; source.el = s; await take(i); $("status").textContent = `Read ${i + 1} of ${shots.length}`; await sleep(0); }
     } else if (source.kind === "file") {
       const from = seconds($("from").value), to = Math.min(seconds($("to").value), video.duration);
+      const began = performance.now();
       for (let t = from; t <= to && !stop; t += 1) {
         await seekTo(t); await take(t); draw();
-        $("status").textContent = `Reading ${clock(t)} of ${clock(to)}`;
+        const left = (performance.now() - began) / (t - from + 1) * (to - t) / 60000;
+        $("status").textContent = `Reading ${clock(t)} of ${clock(to)}` + (t - from > 30 ? `, about ${Math.max(1, Math.round(left))} min left` : "");
+        await sleep(0);
       }
     } else {
       const start = performance.now();
-      while (!stop && performance.now() - start < 20 * 60e3) {
+      while (!stop && performance.now() - start < 90 * 60e3) {
         const tick = performance.now(), t = (tick - start) / 1000;
         source.w = video.videoWidth; source.h = video.videoHeight;
         await take(t); draw();
-        $("status").textContent = fit ? `Reading ${clock(t)} (${fit.name}). Press Stop when the round ends.` : "Waiting for the minimap";
+        $("status").textContent = fit ? `Reading ${clock(t)} (${cap(fit.name)}). Press Stop when you're done.` : "Waiting for a still minimap";
         await sleep(Math.max(0, 1000 - (performance.now() - tick)));
       }
     }
@@ -165,81 +188,148 @@ $("readBtn").addEventListener("click", async () => {
     console.error(err); $("status").textContent = "Something broke while reading: " + err.message;
   }
   $("readBtn").disabled = false; $("stopBtn").classList.add("hide");
-  if (!frames.length) { $("status").textContent = "No minimap found. Check the box sits on it, or pick the map."; return; }
-  $("status").textContent = `Done. ${frames.length} frames read` + (skipped ? `, ${skipped} without a minimap.` : ".");
-  await show(fit, frames);
+  if (!frames.length) { $("status").textContent = "No still minimap found. It has to stay put (not spin or follow the player) and not be covered."; return; }
+  const read = E.analyze(frames);
+  keep({ id: Date.now(), name: label, map: fit.name, frames: frames.length, rounds: read.rounds, uses: read.uses });
+  $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found.` + (skipped ? ` ${skipped} frames had no minimap.` : "");
+  view.map = fit.name; show();
 });
 
-// --- what was found --------------------------------------------------------------------------
-async function show(fit, frames) {
-  const walls = P.trackWalls(frames), smokes = P.trackSmokes(frames), waves = P.trackWaves(frames), trips = P.trackTrips(frames);
-  const events = [
-    ...walls.map(w => ({ kind: "wall", t0: w.t0, t1: w.t1, team: P.TEAMS[w.team], name: w.curved ? "Harbor wall (curved)" : "Wall", w })),
-    ...trips.map(s => ({ kind: "trip", t0: s.t0, t1: s.t1, team: P.TEAMS[s.team], name: "Cypher trip", s })),
-    ...smokes.map(s => ({ kind: "smoke", t0: s.t0, t1: s.t1, team: null, name: "Smoke", s })),
-    ...waves.map(v => ({ kind: "wave", t0: v.t0, t1: v.t1, team: P.TEAMS[v.team], name: "Harbor wave", v })),
-  ].sort((a, b) => a.t0 - b.t0);
-  result = { fit, frames, events, picture: await picture(fit.name) };
-  $("results").classList.remove("hide");
-  $("summary").textContent = `${fit.name[0].toUpperCase() + fit.name.slice(1)}: ${walls.length} walls, ${smokes.length} smokes, ${trips.length} trips, ${waves.length} waves`;
-  $("scrub").max = frames.length - 1; $("scrub").value = 0;
-  $("events").replaceChildren(...events.map(ev => {
-    const li = document.createElement("li"), dot = document.createElement("span"), when = document.createElement("b"), what = document.createElement("span");
-    dot.className = "dot"; dot.style.background = ev.team ? COLOURS[ev.team] : "#9aa4ad";
-    when.textContent = clock(ev.t0); what.textContent = `${ev.name}, ${Math.round(ev.t1 - ev.t0)}s`;
-    li.append(dot, when, what);
-    li.onclick = () => { $("scrub").value = Math.max(0, frames.findIndex(f => f.t >= (ev.t0 + ev.t1) / 2)); paint(); };
-    return li;
-  }));
-  paint();
+// --- kept in this browser -----------------------------------------------------------------
+const KEY = "vsb-vod-matches", NAMES = "vsb-vod-icons";
+const toText = bytes => btoa(String.fromCharCode(...bytes));
+const fromText = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+function load(key) {
+  try { return JSON.parse(localStorage.getItem(key) || "[]").map(m => key === KEY ? { ...m, uses: m.uses.map(u => u.patch ? { ...u, patch: fromText(u.patch) } : u) } : { ...m, patch: fromText(m.patch) }); }
+  catch { return []; }
+}
+let matches = load(KEY), named = load(NAMES);
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(matches.map(m => ({ ...m, uses: m.uses.map(u => u.patch ? { ...u, patch: toText(u.patch) } : u) }))));
+    localStorage.setItem(NAMES, JSON.stringify(named.map(n => ({ name: n.name, patch: toText(n.patch) }))));
+  } catch { $("status").textContent = "This browser is out of space. Remove an older VOD."; }
+}
+function keep(match) { matches.push(match); save(); }
+
+// --- usual spots ------------------------------------------------------------------------------
+const view = { map: "", side: "", off: new Set() };
+const REACH = { smoke: 0.03, wall: 0.05, line: 0.03, trip: 0.025, device: 0.022 };
+const KIND = { smoke: "Smoke", wall: "Wall", line: "Trip line or short wall", trip: "Cypher trip", device: "Ability icon" };
+
+function collect() {
+  const list = matches.filter(m => m.map === view.map), uses = [], flip = s => s === "atk" ? "def" : "atk";
+  let rounds = 0;
+  for (const m of list) {
+    rounds += view.side ? m.rounds.filter(r => r.side === view.side).length : m.rounds.length;
+    for (const u of m.uses) {
+      const r = m.rounds[u.round];
+      // Red belongs to the other side. Smokes and icons don't say whose, so they go with the round.
+      const side = r ? (u.team === 1 ? flip(r.side) : r.side) : null;
+      if (view.side && side !== view.side) continue;
+      uses.push({ ...u, x: u.at[0], y: u.at[1], at: u.t0, key: r ? `${m.id}:${u.round}` : `${m.id}:${u.t0}` });
+    }
+  }
+  const groups = E.groupIcons(uses, named);
+  const kinds = new Map();
+  for (const u of uses) {
+    const id = u.kind === "device" ? `device:${u.group}` : u.kind === "wall" && u.curved ? "wall:curved" : u.kind;
+    if (!kinds.has(id)) kinds.set(id, { id, kind: u.kind, group: u.kind === "device" ? groups[u.group] : null, name: u.kind === "device" ? groups[u.group].name || "Ability icon" : id === "wall:curved" ? "Harbor wall" : KIND[u.kind], uses: [] });
+    kinds.get(id).uses.push(u);
+  }
+  const spots = [];
+  for (const k of kinds.values()) for (const s of cluster(k.uses, REACH[k.kind])) spots.push({ ...s, what: k });
+  spots.sort((a, b) => b.rounds - a.rounds || a.t - b.t);
+  return { list, rounds, kinds: [...kinds.values()], spots };
 }
 
-function paint() {
-  if (!result) return;
-  const { fit, frames, events } = result, f = frames[+$("scrub").value];
-  const g = $("board").getContext("2d");
-  g.clearRect(0, 0, 1024, 1024);
-  g.drawImage(result.picture, 0, 0, 1024, 1024);
-  const at = (x, y) => P.toMap(fit, x, y).map(v => v * 1024);
-  const k = 1 / fit.s; // panel pixels to board pixels
-  const cloud = (pts, colour, alpha) => { g.globalAlpha = alpha; g.fillStyle = colour; for (const [x, y] of pts) { g.beginPath(); g.arc(...at(x, y), 3 * k, 0, 7); g.fill(); } g.globalAlpha = 1; };
-  const disc = (s, alpha) => { g.globalAlpha = alpha; g.fillStyle = "#d5dde5"; g.beginPath(); g.arc(...at(s.x, s.y), 11 * k, 0, 7); g.fill(); g.globalAlpha = 1; };
-  const live = ev => f.t >= ev.t0 && f.t <= ev.t1;
-  const wire = (s, colour) => {
-    const [x, y] = at(s.x, s.y), dx = Math.cos(s.angle) * 6 * k, dy = Math.sin(s.angle) * 6 * k;
-    g.strokeStyle = colour; g.fillStyle = colour; g.lineWidth = 5;
-    g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke();
-    for (const e of [-1, 1]) { g.beginPath(); g.arc(x + e * dx, y + e * dy, 8, 0, 7); g.fill(); }
-  };
-  for (const ev of events) {
-    if (ev.kind === "trip" && ($("allTrips").checked || live(ev))) wire(ev.s, COLOURS[ev.team]);
-    if (ev.kind === "smoke" && ($("allSmokes").checked || live(ev))) disc(ev.s, $("allSmokes").checked ? 0.28 : 0.6);
-    if (ev.kind === "wall" && ($("allWalls").checked || live(ev))) cloud(ev.w.pts, COLOURS[ev.team], $("allWalls").checked ? 0.6 : 1);
-    if (ev.kind === "wave" && live(ev)) { const s = [...ev.v.steps].reverse().find(s => s.t <= f.t) || ev.v.steps[0]; cloud(s.pts, "#7fd4ff", 1); }
+const thumbs = new WeakMap();
+function thumb(patch) {
+  if (!thumbs.has(patch)) {
+    const c = document.createElement("canvas"); c.width = c.height = P.PATCH;
+    const img = new ImageData(P.PATCH, P.PATCH);
+    for (let i = 0; i < P.PATCH * P.PATCH; i++) { img.data.set(patch.subarray(i * 3, i * 3 + 3), i * 4); img.data[i * 4 + 3] = Math.hypot(i % P.PATCH - 10, (i / P.PATCH | 0) - 10) <= 10.2 ? 255 : 0; }
+    c.getContext("2d").putImageData(img, 0, 0);
+    thumbs.set(patch, c);
   }
-  if ($("showPlayers").checked) {
-    for (const p of f.players) { g.fillStyle = COLOURS[P.TEAMS[p.team]]; g.strokeStyle = "#0f1923"; g.lineWidth = 4; g.beginPath(); g.arc(...at(p.x, p.y), 7 * k, 0, 7); g.fill(); g.stroke(); }
-    if (f.spike) { const [x, y] = at(f.spike.x, f.spike.y); g.fillStyle = "#FFD447"; g.fillRect(x - 10, y - 10, 20, 20); }
-  }
-  $("scrubAt").textContent = clock(f.t);
+  return thumbs.get(patch);
 }
-for (const id of ["scrub", "allWalls", "allSmokes", "allTrips", "showPlayers"]) $(id).addEventListener("input", paint);
-$("playBtn").onclick = () => {
-  if (playing) { clearInterval(playing); playing = null; $("playBtn").textContent = "Play"; return; }
-  $("playBtn").textContent = "Pause";
-  playing = setInterval(() => { const s = $("scrub"); if (+s.value >= +s.max) { s.value = 0; } else s.value = +s.value + 1; paint(); }, 200);
-};
+
+let focus = null;
+async function paint(spots) {
+  const g = $("board").getContext("2d"), art = await picture(view.map);
+  g.clearRect(0, 0, 1024, 1024); g.drawImage(art, 0, 0, 1024, 1024);
+  const line = (pts, colour, width) => { g.strokeStyle = colour; g.lineWidth = width; g.lineCap = "round"; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x * 1024, y * 1024) : g.moveTo(x * 1024, y * 1024)); g.stroke(); };
+  for (const [i, s] of [...spots.entries()].reverse()) {
+    if (view.off.has(s.what.id)) continue;
+    const u = s.rep, x = s.x * 1024, y = s.y * 1024, colour = u.team == null ? NEUTRAL : COLOURS[u.team];
+    g.globalAlpha = focus == null || focus === i ? 1 : 0.2;
+    if (u.kind === "smoke") { g.fillStyle = "#d5dde566"; g.strokeStyle = NEUTRAL; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 27, 0, 7); g.fill(); g.stroke(); }
+    else if (u.kind === "wall") { const cloud = u.pts; g.fillStyle = colour; for (const [a, b] of cloud) { g.beginPath(); g.arc(a * 1024, b * 1024, 6, 0, 7); g.fill(); } }
+    else if (u.kind === "line") line(u.pts, colour, 7);
+    else if (u.kind === "trip") { g.fillStyle = colour; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); }
+    else g.drawImage(thumb(s.what.group.patch), x - 24, y - 24, 48, 48);
+    if (s.rounds > 1) { g.fillStyle = "#0c131a"; g.beginPath(); g.arc(x + 22, y - 22, 15, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "600 20px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s.rounds, x + 22, y - 22); }
+    g.globalAlpha = 1;
+  }
+}
+
+function show() {
+  const maps = [...new Set(matches.map(m => m.map))];
+  $("results").classList.toggle("hide", !maps.length);
+  if (!maps.length) return;
+  if (!maps.includes(view.map)) view.map = maps[0];
+  $("spotMap").replaceChildren(...maps.map(m => new Option(cap(m), m, false, m === view.map)));
+  for (const b of $("side").children) b.classList.toggle("on", b.dataset.side === view.side);
+  const { list, rounds, kinds, spots } = collect();
+  focus = null;
+  $("summary").textContent = `${list.length} VOD${list.length === 1 ? "" : "s"}, ${rounds} round${rounds === 1 ? "" : "s"}`;
+  $("kinds").replaceChildren(...kinds.map(k => {
+    const l = el("label"), c = document.createElement("input");
+    c.type = "checkbox"; c.checked = !view.off.has(k.id);
+    c.onchange = () => { c.checked ? view.off.delete(k.id) : view.off.add(k.id); show(); };
+    l.append(c);
+    if (k.group) { const i = el("canvas", "icon"); i.width = i.height = P.PATCH; i.getContext("2d").drawImage(thumb(k.group.patch), 0, 0); l.append(i); }
+    l.append(el("span", "", `${k.name} (${k.uses.length})`));
+    if (k.group) {
+      const b = el("button", "link", "name it"); b.type = "button";
+      b.onclick = e => {
+        e.preventDefault();
+        const name = prompt("What is this icon? (for example: Cypher trip)", k.group.name);
+        if (name == null) return;
+        named = named.filter(n => P.alike(n.patch, k.group.patch) <= 0.7);
+        if (name.trim()) named.push({ patch: k.group.patch, name: name.trim() });
+        save(); show();
+      };
+      l.append(b);
+    }
+    return l;
+  }));
+  const shown = spots.map((s, i) => ({ s, i })).filter(({ s }) => !view.off.has(s.what.id));
+  $("spots").replaceChildren(...shown.map(({ s, i }) => {
+    const li = el("li");
+    li.append(el("b", "", rounds ? `${s.rounds} of ${rounds}` : `${s.rounds}×`), el("span", "", s.what.name + (s.t > 0 && rounds ? `, around ${clock(s.t)} in` : "")));
+    li.onclick = () => { focus = focus === i ? null : i; paint(spots); };
+    return li;
+  }));
+  if (!shown.length) $("spots").append(el("li", "muted", "Nothing for these filters."));
+  $("vods").replaceChildren(...list.map(m => {
+    const li = el("li");
+    li.append(el("span", "", `${m.name} · ${m.rounds.length} round${m.rounds.length === 1 ? "" : "s"}`));
+    const b = el("button", "link", "remove"); b.type = "button";
+    b.onclick = () => { matches = matches.filter(x => x !== m); save(); show(); };
+    li.append(b);
+    return li;
+  }));
+  paint(spots);
+}
+$("spotMap").onchange = e => { view.map = e.target.value; view.off.clear(); show(); };
+for (const b of $("side").children) b.onclick = () => { view.side = b.dataset.side; show(); };
 $("exportBtn").onclick = () => {
-  const { fit, frames, events } = result;
-  const xy = (x, y) => P.toMap(fit, x, y).map(v => +v.toFixed(4));
-  const data = {
-    map: fit.name, note: "Positions are fractions of the minimap picture, x then y.",
-    utility: events.map(ev => ({ kind: ev.kind, name: ev.name, team: ev.team, from: ev.t0, to: ev.t1,
-      ...(ev.s ? { at: xy(ev.s.x, ev.s.y) } : { points: (ev.w ? ev.w.pts : ev.v.steps[0].pts).map(p => xy(...p)) }) })),
-    frames: frames.map(f => ({ t: f.t, players: f.players.map(p => ({ team: P.TEAMS[p.team], at: xy(p.x, p.y) })), spike: f.spike ? xy(f.spike.x, f.spike.y) : null })),
-  };
+  const data = matches.filter(m => m.map === view.map).map(m => ({ ...m, uses: m.uses.map(({ patch, ...u }) => u) }));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
-  a.download = `vod-${fit.name}.json`; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+  a.download = `vod-${view.map}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
+show();

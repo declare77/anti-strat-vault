@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>VOD reader (test) · ValoStratbook</title>
-<link rel="stylesheet" href="../style.css?v=20261229j">
+<link rel="stylesheet" href="../style.css?v=20261229k">
 <style>
 html,body{height:auto}
 .vwrap{max-width:1100px;margin:0 auto;padding:24px 18px 60px;width:100%}
@@ -23,11 +23,15 @@ input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
 .vcols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
 @media (max-width:820px){.vcols{grid-template-columns:1fr}}
 #board{width:100%;height:auto;display:block;background:#0c131a;border-radius:8px}
-#events{max-height:520px;overflow:auto;margin:0;padding:0;list-style:none}
-#events li{padding:7px 8px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:13px}
-#events li:hover{background:#ffffff0a}
-#events li b{font-variant-numeric:tabular-nums;font-weight:600;min-width:56px}
-.dot{width:10px;height:10px;border-radius:50%;flex:none}
+#spots{max-height:520px;overflow:auto;margin:0;padding:0;list-style:none}
+#spots li{padding:7px 8px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:13px}
+#spots li:hover{background:#ffffff0a}
+#spots li b{font-variant-numeric:tabular-nums;font-weight:600;min-width:56px}
+#vods{margin:10px 0 0;padding:0;list-style:none;font-size:13px}
+#vods li{display:flex;gap:10px;padding:3px 0;color:var(--muted)}
+.link{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:0}
+canvas.icon{width:20px;height:20px}
+#side .on{border-color:var(--accent);color:var(--text)}
 </style>
 </head>
 <body>
@@ -36,8 +40,8 @@ input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
   <div class="matchinfo">VOD reader, early test</div>
 </header>
 <main class="vwrap">
-  <h1>Read utility off a VCT VOD</h1>
-  <p class="muted">Reads the minimap in the top left of a VCT broadcast: walls, smokes, Cypher trips, Harbor's wave, player positions and the spike. It runs in your browser and nothing is uploaded. This is a first version, so check what it finds against the video.</p>
+  <h1>Read utility off a VOD</h1>
+  <p class="muted">For VCT broadcasts, stream VODs and your own recordings. The minimap has to stay put (not spinning or following the player) and not be covered by a camera. It runs in your browser and nothing is uploaded. This is an early test, so check what it finds against the video.</p>
 
   <div class="vcard">
     <div class="vrow">
@@ -45,14 +49,14 @@ input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
       <button class="btn ghost" id="shareBtn">Share a tab that's playing a VOD</button>
       <label class="btn ghost">Screenshots<input type="file" id="shots" accept="image/*" multiple hidden></label>
     </div>
-    <p class="muted" style="margin:10px 0 0;font-size:13px">A YouTube link can't be read directly. Play it in another tab, make it full screen or theatre, then share that tab. Do one round at a time.</p>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">A YouTube link can't be read directly. Play it in another tab, make it full screen, then share that tab.</p>
   </div>
 
   <div class="vcard hide" id="setup">
-    <p style="margin:0 0 10px">The red box should sit on the minimap. Drag it, or scroll over it to resize.</p>
+    <p style="margin:0 0 10px">The minimap should be inside the red box. It usually already is; drag the box if your video doesn't fill the picture.</p>
     <canvas id="frame"></canvas>
     <div class="vrow" style="margin-top:12px">
-      <canvas id="crop" width="480" height="440"></canvas>
+      <canvas id="crop" width="480" height="440" aria-label="The minimap as the reader sees it"></canvas>
       <div style="flex:1;min-width:240px">
         <div class="vrow hide" id="seekRow"><input type="range" id="seek" min="0" step="0.5" value="0"><span id="seekAt" class="muted">0:00</span></div>
         <div class="vrow hide" id="rangeRow" style="margin-top:10px">
@@ -73,23 +77,21 @@ input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
 
   <div class="vcard hide" id="results">
     <div class="vrow">
-      <b id="summary"></b><span style="flex:1"></span>
-      <label><input type="checkbox" id="allWalls"> All walls</label>
-      <label><input type="checkbox" id="allSmokes"> All smokes</label>
-      <label><input type="checkbox" id="allTrips"> All trips</label>
-      <label><input type="checkbox" id="showPlayers"> Players (rough)</label>
+      <b>Usual spots</b>
+      <label>Map <select id="spotMap"></select></label>
+      <span class="vrow" id="side"><button class="btn ghost" data-side="">Both sides</button><button class="btn ghost" data-side="atk">Attack</button><button class="btn ghost" data-side="def">Defense</button></span>
+      <span class="muted" id="summary"></span><span style="flex:1"></span>
       <button class="btn ghost" id="exportBtn">Download JSON</button>
     </div>
+    <div class="vrow" id="kinds" style="margin-top:12px"></div>
     <div class="vcols" style="margin-top:12px">
-      <div>
-        <canvas id="board" width="1024" height="1024"></canvas>
-        <div class="vrow" style="margin-top:10px"><button class="btn ghost" id="playBtn">Play</button><input type="range" id="scrub" min="0" value="0" step="1"><span id="scrubAt" class="muted"></span></div>
-      </div>
-      <ul id="events"></ul>
+      <canvas id="board" width="1024" height="1024"></canvas>
+      <ul id="spots"></ul>
     </div>
-    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Red and teal are the broadcast's colours. Smokes show grey on the VOD minimap, so no team is given for them. A straight wall can be Viper's or Harbor's; only a curved one is marked as Harbor's. Trips are picked up where both ends sit close together; wide ones, dogs and drones aren't read yet.</p>
+    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Every VOD you read is kept in this browser and counted together. Sides are from the player's point of view (or teal's on a broadcast). Smokes and ability icons don't show whose they are. Use "name it" once on an icon and it keeps the name.</p>
+    <ul id="vods"></ul>
   </div>
 </main>
-<script type="module" src="page.js?v=20261229j"></script>
+<script type="module" src="page.js?v=20261229k"></script>
 </body>
 </html>

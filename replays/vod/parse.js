@@ -247,6 +247,10 @@ export function findSmokes(px, model, fit) {
   for (let y = 16; y < H - 16; y++) for (let x = 16; x < W - 16; x++) {
     const k = y * W + x;
     if (!grey[k] || !onMap(model, fit, x, y)) continue;
+    // A dark hole in the map is not a smoke: most of the disc has to be floor in the map picture.
+    let ground = 0;
+    for (const [c, s] of ANGLES) for (const r of [4, 8]) ground += onMap(model, fit, x + c * r, y + s * r) ? 1 : 0;
+    if (ground < 45) continue;
     let n = 0, sum = 0, sq = 0;
     for (const d of disc) { if (grey[k + d]) { n++; sum += L[k + d]; sq += L[k + d] ** 2; } }
     if (n < disc.length * 0.82) continue;
@@ -273,7 +277,9 @@ export function trackSmokes(frames, maxGap = 2.6) {
     const hit = tracks.find(k => f.t - k.t1 <= maxGap && Math.hypot(k.x - m.x, k.y - m.y) < 7);
     if (hit) { hit.t1 = f.t; hit.seen++; } else tracks.push({ x: m.x, y: m.y, t0: f.t, t1: f.t, seen: 1 });
   }
-  return tracks.filter(k => k.seen >= 3 && k.t1 - k.t0 >= 5 && k.t1 - k.t0 <= 45);
+  // Dark in most of the video: part of the picture, not a smoke.
+  const fixed = k => frames.length > 20 && frames.filter(f => (f.smokes || []).some(m => Math.hypot(k.x - m.x, k.y - m.y) < 7)).length > frames.length * 0.6;
+  return tracks.filter(k => k.seen >= 3 && k.t1 - k.t0 >= 5 && k.t1 - k.t0 <= 45 && !fixed(k));
 }
 
 // --- Cypher's trapwire ----------------------------------------------------------------------
@@ -348,6 +354,101 @@ export function trackTrips(frames, maxGap = 12) {
   return tracks.filter(k => k.seen >= 5 && k.t1 - k.t0 >= 10);
 }
 
+// --- ability icons ----------------------------------------------------------------------
+// Devices and deployables show as a small dark disc with a light symbol on it. Which ability
+// it is comes from the symbol: the crop is kept so the same symbol can be grouped and named.
+export const PATCH = 20;
+export function findIcons(px, model, fit) {
+  const L = new Float32Array(W * H), yellow = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+    L[i] = lum(r, g, b); yellow[i] = r > 150 && g > 140 && b < 90 ? 1 : 0;
+  }
+  const disc = [];
+  for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (dx * dx + dy * dy <= 49) disc.push(dy * W + dx);
+  const found = [];
+  for (let y = 16; y < H - 16; y++) for (let x = 16; x < W - 16; x++) {
+    const k = y * W + x;
+    let rim = 0;
+    for (const [c, s] of ANGLES) if (L[Math.round(y + s * 9) * W + Math.round(x + c * 9)] < 80) rim++;
+    if (rim < 23 || !onMap(model, fit, x, y)) continue;
+    // Not a hole in the map with its outline round it: the map picture has floor here.
+    let ground = 0;
+    for (const [c, s] of ANGLES) for (const r of [4, 8]) ground += onMap(model, fit, x + c * r, y + s * r) ? 1 : 0;
+    if (ground < 45) continue;
+    let dark = 0, light = 0, gold = 0, lx = 0, ly = 0;
+    for (const d of disc) {
+      const v = L[k + d];
+      if (v < 75) dark++; else if (v > 125) { light++; lx += d - Math.round(d / W) * W; ly += Math.round(d / W); }
+      gold += yellow[k + d];
+    }
+    if (dark < disc.length * 0.45 || light < disc.length * 0.055 || light > disc.length * 0.45 || gold > 5) continue;
+    let outside = 0;
+    for (const [c, s] of ANGLES) if (L[Math.round(y + s * 14) * W + Math.round(x + c * 14)] < 80) outside++;
+    if (outside > 16) continue;
+    found.push({ x, y, score: rim + dark / 8 - Math.hypot(lx / light, ly / light) * 3 });
+  }
+  found.sort((a, b) => b.score - a.score);
+  const out = [];
+  for (const p of found) if (!out.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 15)) out.push(p);
+  // The symbol is drawn upright on screen: turn the straightened crop back the same way.
+  for (const p of out) {
+    const patch = new Uint8Array(PATCH * PATCH * 3);
+    for (let j = 0; j < PATCH; j++) for (let i = 0; i < PATCH; i++) {
+      let u = i - PATCH / 2, v = j - PATCH / 2;
+      for (let q = 0; q < (fit.rot || 0); q++) [u, v] = [-v - 1, u];
+      const at = ((p.y + v) * W + p.x + u) * 4;
+      patch.set([px[at], px[at + 1], px[at + 2]], (j * PATCH + i) * 3);
+    }
+    p.patch = patch;
+  }
+  return out;
+}
+
+// How alike two crops are, -1..1, allowing them to sit a pixel apart.
+export function alike(a, b) {
+  let best = -1;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    let n = 0, sa = 0, sb = 0, aa = 0, bb = 0, ab = 0;
+    for (let y = 4; y < PATCH - 4; y++) for (let x = 4; x < PATCH - 4; x++) {
+      const i = (y * PATCH + x) * 3, j = ((y + dy) * PATCH + x + dx) * 3;
+      const u = a[i] + a[i + 1] + a[i + 2], v = b[j] + b[j + 1] + b[j + 2];
+      n++; sa += u; sb += v; aa += u * u; bb += v * v; ab += u * v;
+    }
+    const d = Math.sqrt((aa - sa * sa / n) * (bb - sb * sb / n));
+    if (d > 0) best = Math.max(best, (ab - sa * sb / n) / d);
+  }
+  return best;
+}
+
+// --- short team-coloured lines: a wide trapwire, a short wall ------------------------------
+export function findWires(px, model, fit, players = []) {
+  const out = [];
+  for (let t = 0; t < 2; t++) {
+    const m = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) if (wallTeam[t](px[i * 4], px[i * 4 + 1], px[i * 4 + 2])) m[i] = 1;
+    for (const { cells, size } of blobs(m)) {
+      if (size < 16 || size >= 45 || cells.length < 22 || cells.length / size > 5.5) continue;
+      const pts = cells.map(p => [p % W, (p / W) | 0]);
+      const l = lineFit(pts);
+      if (l.off > 1.7 || !onMap(model, fit, l.cx, l.cy) || players.some(p => Math.hypot(p.x - l.cx, p.y - l.cy) < 13)) continue;
+      out.push({ team: t, x: l.cx, y: l.cy, angle: l.angle, len: size });
+    }
+  }
+  return out;
+}
+
+// --- who is standing in a spawn (used to tell rounds and sides apart) ---------------------
+export function teamMass(px, x, y, r = 46) {
+  const n = [0, 0];
+  for (let v = Math.max(0, y - r | 0); v < Math.min(H, y + r); v++) for (let u = Math.max(0, x - r | 0); u < Math.min(W, x + r); u++) {
+    if (Math.hypot(u - x, v - y) > r) continue;
+    const i = (v * W + u) * 4;
+    for (let t = 0; t < 2; t++) if (ringTeam[t](px[i], px[i + 1], px[i + 2])) n[t]++;
+  }
+  return n;
+}
+
 // --- spike ------------------------------------------------------------------------------
 export function findSpike(px, model, fit) {
   let sx = 0, sy = 0, n = 0;
@@ -360,7 +461,7 @@ export function findSpike(px, model, fit) {
 
 export function readFrame(px, model, fit) {
   const players = findPlayers(px, model, fit);
-  return { players, walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), trips: findTrips(px, model, fit), spike: findSpike(px, model, fit) };
+  return { players, walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), trips: findTrips(px, model, fit), icons: findIcons(px, model, fit), wires: findWires(px, model, fit, players), spike: findSpike(px, model, fit) };
 }
 
 // --- over time --------------------------------------------------------------------------
