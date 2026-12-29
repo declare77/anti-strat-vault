@@ -1,5 +1,5 @@
 // The test page around parse.js: get frames (file, shared tab or screenshots), read them, show what was found.
-import * as P from "./parse.js?v=20261229i";
+import * as P from "./parse.js?v=20261229j";
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -172,15 +172,16 @@ $("readBtn").addEventListener("click", async () => {
 
 // --- what was found --------------------------------------------------------------------------
 async function show(fit, frames) {
-  const walls = P.trackWalls(frames), smokes = P.trackSmokes(frames), waves = P.trackWaves(frames);
+  const walls = P.trackWalls(frames), smokes = P.trackSmokes(frames), waves = P.trackWaves(frames), trips = P.trackTrips(frames);
   const events = [
     ...walls.map(w => ({ kind: "wall", t0: w.t0, t1: w.t1, team: P.TEAMS[w.team], name: w.curved ? "Harbor wall (curved)" : "Wall", w })),
+    ...trips.map(s => ({ kind: "trip", t0: s.t0, t1: s.t1, team: P.TEAMS[s.team], name: "Cypher trip", s })),
     ...smokes.map(s => ({ kind: "smoke", t0: s.t0, t1: s.t1, team: null, name: "Smoke", s })),
     ...waves.map(v => ({ kind: "wave", t0: v.t0, t1: v.t1, team: P.TEAMS[v.team], name: "Harbor wave", v })),
   ].sort((a, b) => a.t0 - b.t0);
   result = { fit, frames, events, picture: await picture(fit.name) };
   $("results").classList.remove("hide");
-  $("summary").textContent = `${fit.name[0].toUpperCase() + fit.name.slice(1)}: ${walls.length} walls, ${smokes.length} smokes, ${waves.length} waves`;
+  $("summary").textContent = `${fit.name[0].toUpperCase() + fit.name.slice(1)}: ${walls.length} walls, ${smokes.length} smokes, ${trips.length} trips, ${waves.length} waves`;
   $("scrub").max = frames.length - 1; $("scrub").value = 0;
   $("events").replaceChildren(...events.map(ev => {
     const li = document.createElement("li"), dot = document.createElement("span"), when = document.createElement("b"), what = document.createElement("span");
@@ -204,7 +205,14 @@ function paint() {
   const cloud = (pts, colour, alpha) => { g.globalAlpha = alpha; g.fillStyle = colour; for (const [x, y] of pts) { g.beginPath(); g.arc(...at(x, y), 3 * k, 0, 7); g.fill(); } g.globalAlpha = 1; };
   const disc = (s, alpha) => { g.globalAlpha = alpha; g.fillStyle = "#d5dde5"; g.beginPath(); g.arc(...at(s.x, s.y), 11 * k, 0, 7); g.fill(); g.globalAlpha = 1; };
   const live = ev => f.t >= ev.t0 && f.t <= ev.t1;
+  const wire = (s, colour) => {
+    const [x, y] = at(s.x, s.y), dx = Math.cos(s.angle) * 6 * k, dy = Math.sin(s.angle) * 6 * k;
+    g.strokeStyle = colour; g.fillStyle = colour; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(x - dx, y - dy); g.lineTo(x + dx, y + dy); g.stroke();
+    for (const e of [-1, 1]) { g.beginPath(); g.arc(x + e * dx, y + e * dy, 8, 0, 7); g.fill(); }
+  };
   for (const ev of events) {
+    if (ev.kind === "trip" && ($("allTrips").checked || live(ev))) wire(ev.s, COLOURS[ev.team]);
     if (ev.kind === "smoke" && ($("allSmokes").checked || live(ev))) disc(ev.s, $("allSmokes").checked ? 0.28 : 0.6);
     if (ev.kind === "wall" && ($("allWalls").checked || live(ev))) cloud(ev.w.pts, COLOURS[ev.team], $("allWalls").checked ? 0.6 : 1);
     if (ev.kind === "wave" && live(ev)) { const s = [...ev.v.steps].reverse().find(s => s.t <= f.t) || ev.v.steps[0]; cloud(s.pts, "#7fd4ff", 1); }
@@ -215,7 +223,7 @@ function paint() {
   }
   $("scrubAt").textContent = clock(f.t);
 }
-for (const id of ["scrub", "allWalls", "allSmokes", "showPlayers"]) $(id).addEventListener("input", paint);
+for (const id of ["scrub", "allWalls", "allSmokes", "allTrips", "showPlayers"]) $(id).addEventListener("input", paint);
 $("playBtn").onclick = () => {
   if (playing) { clearInterval(playing); playing = null; $("playBtn").textContent = "Play"; return; }
   $("playBtn").textContent = "Pause";

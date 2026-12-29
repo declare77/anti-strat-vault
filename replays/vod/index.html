@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>VOD reader (test) · ValoStratbook</title>
-<link rel="stylesheet" href="../style.css?v=20261229i">
+<link rel="stylesheet" href="../style.css?v=20261229j">
 <style>
 html,body{height:auto}
 .vwrap{max-width:1100px;margin:0 auto;padding:24px 18px 60px;width:100%}
@@ -37,7 +37,7 @@ input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
 </header>
 <main class="vwrap">
   <h1>Read utility off a VCT VOD</h1>
-  <p class="muted">Reads the minimap in the top left of a VCT broadcast: walls, smokes, Harbor's wave, player positions and the spike. It runs in your browser and nothing is uploaded. This is a first version, so check what it finds against the video.</p>
+  <p class="muted">Reads the minimap in the top left of a VCT broadcast: walls, smokes, Cypher trips, Harbor's wave, player positions and the spike. It runs in your browser and nothing is uploaded. This is a first version, so check what it finds against the video.</p>
 
   <div class="vcard">
     <div class="vrow">
@@ -76,6 +76,7 @@ input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
       <b id="summary"></b><span style="flex:1"></span>
       <label><input type="checkbox" id="allWalls"> All walls</label>
       <label><input type="checkbox" id="allSmokes"> All smokes</label>
+      <label><input type="checkbox" id="allTrips"> All trips</label>
       <label><input type="checkbox" id="showPlayers"> Players (rough)</label>
       <button class="btn ghost" id="exportBtn">Download JSON</button>
     </div>
@@ -86,9 +87,9 @@ input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
       </div>
       <ul id="events"></ul>
     </div>
-    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Red and teal are the broadcast's colours. Smokes show grey on the VOD minimap, so no team is given for them. A straight wall can be Viper's or Harbor's; only a curved one is marked as Harbor's. Trips, dogs and drones aren't read yet.</p>
+    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Red and teal are the broadcast's colours. Smokes show grey on the VOD minimap, so no team is given for them. A straight wall can be Viper's or Harbor's; only a curved one is marked as Harbor's. Trips are picked up where both ends sit close together; wide ones, dogs and drones aren't read yet.</p>
   </div>
 </main>
-<script type="module" src="page.js?v=20261229i"></script>
+<script type="module" src="page.js?v=20261229j"></script>
 </body>
 </html>

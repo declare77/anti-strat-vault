@@ -276,6 +276,78 @@ export function trackSmokes(frames, maxGap = 2.6) {
   return tracks.filter(k => k.seen >= 3 && k.t1 - k.t0 >= 5 && k.t1 - k.t0 <= 45);
 }
 
+// --- Cypher's trapwire ----------------------------------------------------------------------
+// In a tight gap the wire is one dark disc holding both ends: two small team-coloured dots.
+// In a wider one it is a disc at each end with the wire between them.
+const tripDot = [
+  (r, g, b) => g > 85 && g - r > 28 && b - r > 18,
+  (r, g, b) => r > 105 && r - g > 58 && r - b > 45,
+];
+const tripShade = [
+  (r, g, b) => lum(r, g, b) < 105 && g - r > 3,
+  (r, g, b) => lum(r, g, b) < 108 && r - g > 14,
+];
+export function findTrips(px, model, fit) {
+  const out = [];
+  for (let t = 0; t < 2; t++) {
+    const dot = new Uint8Array(W * H), shade = new Uint8Array(W * H), L = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) {
+      const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+      L[i] = lum(r, g, b); dot[i] = tripDot[t](r, g, b) ? 1 : 0; shade[i] = tripShade[t](r, g, b) || dot[i] ? 1 : 0;
+    }
+    const near = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dot[(Math.round(y) + dy) * W + Math.round(x) + dx]) return 1; return 0; };
+    const found = [];
+    for (let y = 14; y < H - 14; y++) for (let x = 14; x < W - 14; x++) {
+      // The disc: dark and tinted most of the way round, at its edge and not far beyond it.
+      let rim = 0, outside = 0;
+      for (const [c, s] of ANGLES) {
+        if (shade[Math.round(y + s * 9) * W + Math.round(x + c * 9)]) rim++;
+        if (shade[Math.round(y + s * 14) * W + Math.round(x + c * 14)]) outside++;
+      }
+      if (rim < 24 || outside > 16 || !onMap(model, fit, x, y)) continue;
+      // A dark marker all through: a portrait has skin, hair and highlights in it.
+      let area = 0, alien = 0, dim = 0;
+      for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
+        if (dx * dx + dy * dy > 64) continue;
+        const k = (y + dy) * W + x + dx; area++; if (!shade[k]) alien++; if (L[k] < 92) dim++;
+      }
+      if (alien > area * 0.22 || dim < area * 0.5) continue;
+      // Two dots, one each side of the middle, with darker disc beside them.
+      let best = null;
+      for (let k = 0; k < 16; k++) {
+        const [c, s] = ANGLES[k];
+        let a = 0, b = 0;
+        for (const d of [3.5, 4.5, 5.5]) { a += near(x + c * d, y + s * d); b += near(x - c * d, y - s * d); }
+        if (a < 2 || b < 2) continue;
+        let side = 0, ends = 0;
+        for (const d of [-7, -6, 6, 7]) side += L[Math.round(y + c * d) * W + Math.round(x - s * d)] / 4;
+        for (const d of [-5, -4, 4, 5]) ends += L[Math.round(y + s * d) * W + Math.round(x + c * d)] / 4;
+        if (ends - side < 18) continue;
+        // Two separate dots: much narrower between them than across either one.
+        const width = d => { let n = 0; for (let e = -6; e <= 6; e++) n += dot[Math.round(y + s * d + c * e) * W + Math.round(x + c * d - s * e)]; return n; };
+        const waist = Math.min(width(-1), width(0), width(1));
+        if (waist + 2 > Math.min(Math.max(width(3.5), width(4.5), width(5.5)), Math.max(width(-3.5), width(-4.5), width(-5.5)))) continue;
+        const score = ends - side + rim;
+        if (!best || score > best.score) best = { x, y, team: t, angle: k * Math.PI / 16, score };
+      }
+      if (best) found.push(best);
+    }
+    found.sort((a, b) => b.score - a.score);
+    for (const p of found) if (!out.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 16)) out.push(p);
+  }
+  return out;
+}
+
+// A trip does not move. It can sit all round, or vanish while someone is in it.
+export function trackTrips(frames, maxGap = 12) {
+  const tracks = [];
+  for (const f of frames) for (const m of f.trips || []) {
+    const hit = tracks.find(k => k.team === m.team && f.t - k.t1 <= maxGap && Math.hypot(k.x - m.x, k.y - m.y) < 6);
+    if (hit) { hit.t1 = f.t; hit.seen++; } else tracks.push({ x: m.x, y: m.y, team: m.team, angle: m.angle, t0: f.t, t1: f.t, seen: 1 });
+  }
+  return tracks.filter(k => k.seen >= 5 && k.t1 - k.t0 >= 10);
+}
+
 // --- spike ------------------------------------------------------------------------------
 export function findSpike(px, model, fit) {
   let sx = 0, sy = 0, n = 0;
@@ -288,7 +360,7 @@ export function findSpike(px, model, fit) {
 
 export function readFrame(px, model, fit) {
   const players = findPlayers(px, model, fit);
-  return { players, walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), spike: findSpike(px, model, fit) };
+  return { players, walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), trips: findTrips(px, model, fit), spike: findSpike(px, model, fit) };
 }
 
 // --- over time --------------------------------------------------------------------------
