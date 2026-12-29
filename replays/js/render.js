@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261229f";
-import { ARENA } from "./sample.js?v=20261229f";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261229g";
+import { ARENA } from "./sample.js?v=20261229g";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -301,7 +301,7 @@ export function makeRenderer(canvas) {
         // Viper's Toxic Screen: a straight green line. Drawn through the points the replay
         // records it was laid along; without them, 60 m from where it was cast, the way she faced.
         // Where it went through a teleporter it is cut there and picks up again at the exit.
-        let lines = wallRuns(p.pts, time, WALL_GAP * G).map(r => r.map(q => px(q[1], q[2])));
+        let lines = wallRuns(p.pts, time, (st.gap || WALL_GAP) * G).map(r => r.map(q => px(q[1], q[2])));
         if (!lines.length && p.yaw != null) {
           const a = p.yaw * Math.PI / 180, L = Math.min(1, age / 1.2) * st.r * G;
           lines = [[[x, y], px(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L)]];

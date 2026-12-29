@@ -1,10 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229f";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229f";
-import { makeRenderer } from "./render.js?v=20261229f";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229f";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261229f";
-import * as Lib from "./library.js?v=20261229f";
-import { makeStack } from "./stack.js?v=20261229f";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229g";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229g";
+import { makeRenderer } from "./render.js?v=20261229g";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229g";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261229g";
+import * as Lib from "./library.js?v=20261229g";
+import { makeStack } from "./stack.js?v=20261229g";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -740,7 +740,7 @@ function momentSnapshot() {
     if (!ab.agent || st.kind === "pulse" || st.kind === "burst") continue;
     const pos = placedPos(o, t);
     if (st.kind === "viperwall") {
-      const runs = wallRuns(o.pts, t, WALL_GAP);
+      const runs = wallRuns(o.pts, t, st.gap || WALL_GAP);
       // A curved wall goes on as a few short straight pieces so the bend is kept.
       if (runs.length) for (const run of runs) { const step = st.water ? 4 : run.length; for (let i = 0; i < run.length - 1; i += step) { const b = run[Math.min(i + step, run.length - 1)]; addLine(UV(run[i][1], run[i][2]), UV(b[1], b[2])); } }
       else if (o.yaw != null) { const a = o.yaw * Math.PI / 180, L = Math.min(1, (t - o.t0) / 1.2) * st.r; addLine(UV(o.x, o.y), UV(o.x + Math.cos(a) * L, o.y + Math.sin(a) * L)); }

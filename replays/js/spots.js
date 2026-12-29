@@ -1,6 +1,6 @@
 // "Usual spots": where a team puts each ability, counted over every round that passes the
 // filters. Pure data (no page, no drawing), so it can be checked in Node.
-import { buyEnd, isDead, stateAt, wallRuns } from "./replay.js?v=20261229f";
+import { buyEnd, isDead, stateAt, wallRuns } from "./replay.js?v=20261229g";
 
 // Only abilities whose replay object marks where they were put (or where they landed).
 // size: radius drawn on the map; group: how close two uses must be to count as one spot
@@ -84,7 +84,7 @@ export function usesOf(replay) {
       if (q) { lines = [[[p.x, p.y], [q.x, q.y]]]; x = (p.x + q.x) / 2; y = (p.y + q.y) / 2; }
     } else if (def.kind === "wall") {
       if (p.pts?.length > 1) {
-        const runs = wallRuns(p.pts, Infinity);
+        const runs = wallRuns(p.pts, Infinity, /Mage_Q_/.test(p.cls) ? 3000 : undefined);
         lines = runs.map(run => run.map(q => [q[1], q[2]]));
         const all = lines.flat(), mid = all[Math.floor(all.length / 2)];
         x = mid[0]; y = mid[1];
