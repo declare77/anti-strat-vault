@@ -1,4 +1,4 @@
-import { isSidearm } from "./agents-data.js?v=20261221c";
+import { isSidearm } from "./agents-data.js?v=20261228a";
 // Turns the WASM parser's raw extraction (wasm/src/lib.rs) into replay schema v1.
 // Pure functions only, so it runs in the worker and in Node tests alike.
 
@@ -36,6 +36,13 @@ function twoMeans(points) {
   // Spawns are thousands of units apart; a weak split means players had already moved.
   if (Math.hypot(ca.x - cb.x, ca.y - cb.y) < 1500) return null;
   return side;
+}
+
+function scramble(id) {
+  if (!id) return undefined;
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (const c of String(id)) { a = Math.imul(a ^ c.charCodeAt(0), 16777619); b = Math.imul(b ^ c.charCodeAt(0), 2246822519); }
+  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
 }
 
 export function buildReplay(raw, opts = {}) {
@@ -198,7 +205,9 @@ export function buildReplay(raw, opts = {}) {
   const names = opts.names || {};
   const players = playerIds.map(ps => {
     const agent = agentOf.get(ps) || "Unknown";
-    return { id: pid(ps), agent, name: names[agent] || agent, team: team.get(ps) || "A" };
+    // u: the same person gets the same value in every replay (a scramble of the replay's player
+    // id, not the id itself), so a team can be followed across matches.
+    return { id: pid(ps), agent, name: names[agent] || agent, team: team.get(ps) || "A", u: scramble(raw.subjects?.[ps]) };
   });
   // Two players on one agent in the same team (custom games): number them.
   const seen = {};

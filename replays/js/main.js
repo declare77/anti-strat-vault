@@ -1,9 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261221c";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261221c";
-import { makeRenderer } from "./render.js?v=20261221c";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261221c";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261221c";
-import * as Lib from "./library.js?v=20261221c";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261228a";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261228a";
+import { makeRenderer } from "./render.js?v=20261228a";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261228a";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261228a";
+import * as Lib from "./library.js?v=20261228a";
+import { makeStack } from "./stack.js?v=20261228a";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -69,8 +70,10 @@ function countUse() {
   if (first) navigator.sendBeacon("/e?n=replay-first");
 }
 
-async function load(raw) {
+async function load(raw, fromStack = false) {
   const r = normalize(raw);
+  if (stack.isOpen) stack.hide();
+  $("stackBackBtn").hidden = !fromStack;
   // Work out the map first, and only then swap the new match in, so the screen never draws
   // the new match with the old match's cards and round while the minimap picture loads.
   S.playing = false;
@@ -86,7 +89,7 @@ async function load(raw) {
   }
   S.raw = raw; $("saveBtn").hidden = raw.source !== "vrf"; $("keepBtn").hidden = raw.source !== "vrf"; $("shareBtn").hidden = raw.source !== "vrf";
   S.kept = false; refreshKeep();
-  if (raw.source === "vrf") countUse();
+  if (raw.source === "vrf" && !fromStack) countUse();
   S.replay = r; S.view = view; S.playing = false;
   // First replay: swap the landing page for the viewer, then size the map to its new box.
   document.body.classList.remove("empty");
@@ -489,32 +492,70 @@ window.addEventListener("keydown", e => {
 });
 
 // Files
-async function openFile(file) {
-  if (!file) return;
-  if (file.name.toLowerCase().endsWith(".json")) {
-    try { await load(JSON.parse(await file.text())); } catch (err) { toast(`Couldn't open that file: ${err.message}`); }
-    return;
-  }
+// A .vrf (or a saved .json) as replay data.
+async function readReplay(file, onStage = () => {}) {
+  if (file.name.toLowerCase().endsWith(".json")) return JSON.parse(await file.text());
   const info = await sniffVrf(file);
   $("toast").hidden = true; // loading shows in the middle of the screen; no message at the bottom
   if (info.newer) toast("This replay is from a newer patch than the parser knows, so some things may be missing.", 8000);
+  const raw = await parseVrf(file, onStage);
+  if (!raw.players.length) throw new Error("No player movement was found in this replay.");
+  const names = await agentDisplayNames();
+  for (const p of raw.players) {
+    const d = names[p.agent.toLowerCase()]; if (d) { if (p.name.startsWith(p.agent)) p.name = d + p.name.slice(p.agent.length); p.agent = d; }
+  }
+  raw.fileName = file.name;
+  return raw;
+}
+async function openFiles(files) {
+  const list = [...(files || [])];
+  if (!list.length) return;
+  // Several at once (or the stacked view is open): stack them.
+  if (stack.isOpen || list.length > 1) { if (!stack.isOpen) showStack(); if (stack.isOpen) stack.addFiles(list); return; }
+  const file = list[0];
   busy(`Reading ${file.name}…`);
   try {
-    const raw = await parseVrf(file, st => {
-      if (st.stage === "parsed") busy("Building the minimap…");
-    });
-    if (!raw.players.length) throw new Error("No player movement was found in this replay.");
-    const names = await agentDisplayNames();
-    for (const p of raw.players) {
-      const d = names[p.agent.toLowerCase()]; if (d) { if (p.name.startsWith(p.agent)) p.name = d + p.name.slice(p.agent.length); p.agent = d; }
-    }
-    raw.fileName = file.name;
-    await load(raw);
+    await load(await readReplay(file, st => { if (st.stage === "parsed") busy("Building the minimap…"); }));
   } catch (err) {
     toast(`Couldn't play ${file.name}: ${err.message}`, 0);
   } finally {
     busy("");
   }
+}
+
+// Stacked rounds.
+const stack = makeStack({
+  read: async file => { const raw = await readReplay(file); if (raw.source === "vrf") countUse(); return raw; },
+  watch: async (raw, time) => { await load(raw, true); seekTime(time); },
+  onChange: text => { if (!S.replay) $("matchInfo").textContent = text; },
+  toast: (msg, ms) => toast(msg, ms),
+});
+function showStack() {
+  if (!can("stack")) { askUpgrade("stack"); return; }
+  S.playing = false; S.replay = null; S.raw = null; $("toast").hidden = true; $("stackBackBtn").hidden = true;
+  $("matchInfo").textContent = "";
+  stack.show(); renderStackSaved(); tellStratbook(true);
+}
+$("stackCta").onclick = showStack;
+$("stackBackBtn").onclick = showStack;
+$("stFiles").onchange = e => { const f = [...e.target.files]; e.target.value = ""; stack.addFiles(f); };
+// Matches already kept in the Stratbook can be stacked without finding the files again.
+async function renderStackSaved() {
+  const box = $("stSaved");
+  let items = [];
+  try { items = await Lib.list(); } catch { /* storage blocked */ }
+  box.hidden = !items.length; box.innerHTML = "";
+  if (!items.length) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "btn ghost";
+  b.textContent = `Add my ${items.length} saved ${items.length === 1 ? "match" : "matches"}`;
+  b.onclick = async () => {
+    if (!can("save")) { askUpgrade("save"); return; }
+    b.disabled = true;
+    for (const it of items) { try { await stack.addRaw(await Lib.load(it.id), it.fileName || `${it.map} ${it.score}`); } catch (err) { toast(`Couldn't add a saved match: ${err.message}`); } }
+    b.disabled = false;
+  };
+  box.appendChild(b);
 }
 // Progress inside the landing page's drop zone while a replay is read.
 function busy(msg) {
@@ -529,7 +570,7 @@ $("saveBtn").onclick = () => {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 // Both file pickers (header and landing page); clear them so the same file can be reopened.
-for (const id of ["fileInput", "fileInput2"]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; openFile(f); };
+for (const id of ["fileInput", "fileInput2"]) $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ""; openFiles(f); };
 // Where the file window opens. Chrome won't let websites into AppData (where VALORANT keeps
 // replays), so the browser's normal file window is used; Windows itself reopens it in the last
 // folder used. The first time, the Demos folder's path goes to the clipboard to paste in there.
@@ -553,7 +594,7 @@ window.addEventListener("dragleave", e => { if (!hasFiles(e)) return; if (--drag
 window.addEventListener("drop", e => {
   if (!hasFiles(e)) return;
   e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
-  openFile(e.dataTransfer.files[0]);
+  openFiles(e.dataTransfer.files);
 });
 
 // Nothing loads until someone opens a replay from the landing page.
@@ -576,7 +617,7 @@ if (window.parent !== window) {
   $("vaultBtn").hidden = false; $("vaultBtn").onclick = () => toVault({ type: "asv-sidebar" });
   $("stratbookBtn").hidden = false; $("stratbookBtn").onclick = () => toVault({ type: "asv-stratbook" });
 }
-const FEATURE_TEXT = { save: "Keeping replays in your Stratbook", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
+const FEATURE_TEXT = { stack: "Stacking rounds", save: "Keeping replays in your Stratbook", pin: "Pinning replay moments to strats", share: "Sharing replays with your team" };
 const askUpgrade = feature => toVault({ type: "asv-upgrade", need: BRAND.plans?.[feature] || "solo", feature: FEATURE_TEXT[feature] || "This feature" });
 for (const el of document.querySelectorAll("[data-brand=name]")) el.textContent = BRAND.name;
 
@@ -619,6 +660,8 @@ $("copyPath").onclick = async () => {
 
 // Back to the start page (the open match stays saved if it was kept).
 $("closeBtn").onclick = () => {
+  if (stack.isOpen) stack.hide();
+  $("stackBackBtn").hidden = true;
   S.playing = false; S.replay = null; S.raw = null; $("toast").hidden = true;
   document.body.classList.add("empty");
   tellStratbook(false);
