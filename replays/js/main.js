@@ -1,10 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229a";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229a";
-import { makeRenderer } from "./render.js?v=20261229a";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229a";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261229a";
-import * as Lib from "./library.js?v=20261229a";
-import { makeStack } from "./stack.js?v=20261229a";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261229c";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261229c";
+import { makeRenderer } from "./render.js?v=20261229c";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261229c";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261229c";
+import * as Lib from "./library.js?v=20261229c";
+import { makeStack } from "./stack.js?v=20261229c";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -584,7 +584,6 @@ for (const id of ["fileInput", "fileInput2"]) {
       .catch(() => {});
   });
 }
-
 // Drop a file anywhere on the page: the landing drop zone, or the map once a replay is open.
 let dragDepth = 0;
 const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
