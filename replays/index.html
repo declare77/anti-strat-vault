@@ -8,15 +8,16 @@
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
 </script>
-<script src="brand.js?v=20261220p"></script>
-<link rel="stylesheet" href="style.css?v=20261220p">
+<script src="brand.js?v=20261229b"></script>
+<link rel="stylesheet" href="style.css?v=20261229b">
 </head>
 <body class="empty">
 <header class="top">
   <button class="btn ghost vaultbtn" id="vaultBtn" hidden title="Open the Stratbook menu: your enemy teams, plan and backups" aria-label="Stratbook menu">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lbl">Menu</span></button>
   <button class="btn ghost stratbookbtn" id="stratbookBtn" hidden title="Leave Replay Room and go back to your strats">← Stratbook</button>
-  <button class="btn ghost back" id="closeBtn" title="Back to the replay start page">← All replays</button>
+    <button class="btn ghost back" id="closeBtn" title="Back to the replay start page">← All replays</button>
+  <button class="btn ghost" id="stackBackBtn" hidden title="Back to the stacked rounds">← Stacked rounds</button>
   <div class="matchinfo" id="matchInfo"></div>
   <div class="actions">
     <button class="btn ghost" id="pinBtn" title="Put everyone's position at this moment on a strat in your Stratbook, as a map diagram">
@@ -53,8 +54,14 @@
         <span>or <u>browse for one</u> · replay files end in .vrf</span>
       </span>
       <span class="dz-busy"><i class="spin" aria-hidden="true"></i><span id="dzStatus">Reading the replay…</span></span>
-      <input type="file" id="fileInput2" accept=".vrf,.json" hidden>
+      <input type="file" id="fileInput2" accept=".vrf,.json" multiple hidden>
     </label>
+
+    <button type="button" class="stackcta" id="stackCta">
+      <span><strong>Stack rounds <em>New</em></strong>
+      <span>Load several matches on one map and see where a team stands and what utility they use, every round at once.</span></span>
+      <i aria-hidden="true">→</i>
+    </button>
 
     <div class="library" id="library" hidden>
       <h2>Saved in your Stratbook</h2>
@@ -70,7 +77,7 @@
       <h2>Where to find your replays</h2>
       <ol class="steps">
         <li><b>Download the replay in VALORANT.</b> Open <b>Career</b>, pick a match and press its replay button.
-          <span class="sub">Competitive, Unrated, Swiftplay and Premier matches have replays. Custom games don't.</span></li>
+          <span class="sub">Competitive, Unrated, Swiftplay and Premier matches have replays. Custom games (Standard and Swiftplay) have them too, but only if the lobby owner turns recording on before each game.</span></li>
         <li><b>Open your replays folder.</b> Press <kbd>Win</kbd> + <kbd>R</kbd>, paste this and press Enter:
           <span class="pathbox"><code id="folderPath">%LOCALAPPDATA%\VALORANT\Saved\Demos</code><button type="button" class="copy" id="copyPath">Copy</button></span>
           <span class="sub">It's the same folder as <code class="plain">C:\Users\<i>your name</i>\AppData\Local\VALORANT\Saved\Demos</code></span></li>
@@ -147,8 +154,65 @@
   </div>
 </footer>
 
+<!-- Stacked rounds: several matches on one map, played on one clock -->
+<section class="stackview" id="stackView">
+  <aside class="st-panel">
+    <h2>Stacked rounds</h2>
+    <p class="st-empty" id="stEmpty">Add two or more replays from the same map. Scrims, Premier or your own matches.</p>
+    <label class="btn st-add">Add replays<input type="file" id="stFiles" accept=".vrf,.json" multiple hidden></label>
+    <div class="st-saved" id="stSaved" hidden></div>
+    <p class="st-busy" id="stBusy" hidden><i class="spin" aria-hidden="true"></i><span></span></p>
+    <div id="stBody" hidden>
+      <div class="st-field"><div class="seg" id="stMode"><button type="button" data-mode="play">Play rounds</button><button type="button" data-mode="spots">Usual spots</button></div></div>
+      <label class="st-field"><span>Map</span><select id="stMapSel"></select></label>
+      <div class="st-field"><span>Side</span>
+        <div class="seg" id="stSide"><button type="button" data-side="def">Defense</button><button type="button" data-side="atk">Attack</button></div></div>
+      <label class="st-field"><span>Buy</span><select id="stBuy">
+        <option value="">All rounds</option><option value="pistol">Pistol</option><option value="eco">Eco</option>
+        <option value="half">Half buy</option><option value="full">Full buy</option></select></label>
+      <div id="stSpotOpts" hidden>
+        <div class="st-field"><span>Abilities</span><div id="stAbils"></div>
+          <p class="st-nodata" id="stNoData"></p>
+          <button type="button" class="st-link" id="stClear">Clear all</button></div>
+        <label class="st-field"><span>When it goes down</span><select id="stWhen">
+          <option value="any">Any time</option><option value="early">Setup (buy phase and first 10s)</option>
+          <option value="mid">Mid round</option><option value="post">After plant</option></select></label>
+        <label class="st-check"><input type="checkbox" id="stOnce"> Show one-off spots</label>
+      </div>
+      <div id="stPlayOpts">
+      <div class="st-field"><span>Agent</span><div class="chips" id="stAgents"></div></div>
+      <div class="toggles st-toggles">
+        <label class="tog"><input type="checkbox" id="stUtil"><span>Utility</span></label>
+        <label class="tog"><input type="checkbox" id="stHeat"><span>Heatmap</span></label>
+        <label class="tog"><input type="checkbox" id="stTrails"><span>Trails</span></label>
+        <label class="tog"><input type="checkbox" id="stDeaths"><span>Deaths</span></label>
+        <label class="tog"><input type="checkbox" id="stOpp"><span>Opponents</span></label>
+      </div>
+      </div>
+      <ul class="st-matches" id="stMatches"></ul>
+    </div>
+  </aside>
+  <div class="st-main">
+    <div class="st-row">
+    <div class="st-stage" id="stStage">
+      <canvas id="stCanvas" role="img" aria-label="Stacked rounds on the minimap"></canvas>
+      <div class="st-pick" id="stPick" hidden><b></b><span></span><button type="button" class="btn">Watch this round</button><div class="st-rounds"></div></div>
+    </div>
+    <aside class="st-spotlist" id="stSpotList" aria-label="Usual spots" hidden></aside>
+    </div>
+    <div class="st-clock" id="stClock">
+      <button type="button" class="btn icon play" id="stPlay" title="Play / pause (space)">▶</button>
+      <div class="st-track">
+        <div class="st-read"><b id="stTime"></b><span id="stCount"></span></div>
+        <input type="range" id="stSlider" aria-label="Time into the round">
+      </div>
+      <select id="stSpeed" title="Playback speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+    </div>
+  </div>
+</section>
+
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/main.js?v=20261220p"></script>
+<script type="module" src="js/main.js?v=20261229b"></script>
 </body>
 </html>
