@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261229e";
-import { ARENA } from "./sample.js?v=20261229e";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261229f";
+import { ARENA } from "./sample.js?v=20261229f";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -308,7 +308,8 @@ export function makeRenderer(canvas) {
         }
         for (const line of lines) for (let i = 1; i < line.length; i++) sight.walls.push([...line[i - 1], ...line[i], Math.max(unit(p.x, p.y, 60), 0.003 * S)]);
         ctx.lineCap = "round"; ctx.lineJoin = "round";
-        for (const [w, c] of [[Math.max(unit(p.x, p.y, 120), 0.009 * S), "#36d16a55"], [Math.max(unit(p.x, p.y, 45), 0.0045 * S), "#4fe885ee"]]) {
+        const [glow, core] = st.water ? ["#2fa8ff55", "#6fcbffee"] : ["#36d16a55", "#4fe885ee"];
+        for (const [w, c] of [[Math.max(unit(p.x, p.y, 120), 0.009 * S), glow], [Math.max(unit(p.x, p.y, 45), 0.0045 * S), core]]) {
           ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
           for (const line of lines) {
             ctx.moveTo(...line[0]);

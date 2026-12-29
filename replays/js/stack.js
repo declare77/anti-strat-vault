@@ -1,10 +1,10 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229e";
-import { findMap, agentIcons } from "./assets.js?v=20261229e";
-import { gzip, gunzip } from "./library.js?v=20261229e";
-import { CATALOG, summarize } from "./spots.js?v=20261229e";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229f";
+import { findMap, agentIcons } from "./assets.js?v=20261229f";
+import { gzip, gunzip } from "./library.js?v=20261229f";
+import { CATALOG, summarize } from "./spots.js?v=20261229f";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -147,7 +147,7 @@ export function makeStack({ read, watch, onChange, toast }) {
           ctx.fillStyle = /Slow/.test(p.cls) ? "#7fd3ff2e" : /Decay/.test(p.cls) ? "#d38bff2e" : "#ff8a3d33";
           ctx.beginPath(); ctx.arc(x, y, unit(p.x, p.y, st.r), 0, 7); ctx.fill();
         } else if (st.kind === "viperwall") {
-          ctx.strokeStyle = "#4fe88588"; ctx.lineWidth = 0.004 * S; ctx.lineCap = "round"; ctx.beginPath();
+          ctx.strokeStyle = st.water ? "#6fcbff88" : "#4fe88588"; ctx.lineWidth = 0.004 * S; ctx.lineCap = "round"; ctx.beginPath();
           for (const run of wallRuns(p.pts, t, WALL_GAP)) run.forEach((q, i) => { const [a, b] = px(q[1], q[2]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
           ctx.stroke();
         } else if (art?.wall || (st.kind === "wall" && p.yaw != null)) {
