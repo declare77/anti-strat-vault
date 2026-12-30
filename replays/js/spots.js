@@ -1,6 +1,6 @@
 // "Usual spots": where a team puts each ability, counted over every round that passes the
 // filters. Pure data (no page, no drawing), so it can be checked in Node.
-import { buyEnd, isDead, stateAt, wallRuns } from "./replay.js?v=20261229o";
+import { buyEnd, isDead, stateAt, wallRuns } from "./replay.js?v=20261229p";
 
 // Only abilities whose replay object marks where they were put (or where they landed).
 // size: radius drawn on the map; group: how close two uses must be to count as one spot

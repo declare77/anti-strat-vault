@@ -1,6 +1,8 @@
 // Reads a VCT broadcast minimap (the panel top left of the video) frame by frame.
 // Pure functions on RGBA pixels, so the same code runs in the page and in a test.
 // Every frame is the broadcast's minimap panel scaled to W x H.
+import * as ICONS from "./icons.js?v=20261229p";
+
 export const W = 480, H = 440;
 // Where that panel sits in a 1920 x 1080 VCT broadcast.
 export const VCT_PANEL = { x: 20, y: 30, w: 480, h: 440 };
@@ -293,42 +295,6 @@ const tripShade = [
   (r, g, b) => lum(r, g, b) < 105 && g - r > 3,
   (r, g, b) => lum(r, g, b) < 108 && r - g > 14,
 ];
-// A placed device: a dark disc in the team's colour with its symbol drawn bright in the same colour.
-// A faded portrait is as red all round, but little of its middle is the full team colour.
-export function findDevices(px, model, fit) {
-  const out = [];
-  for (let t = 0; t < 2; t++) {
-    const glyph = new Uint8Array(W * H), tint = new Uint8Array(W * H), dark = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) {
-      const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
-      glyph[i] = tripDot[t](r, g, b) ? 1 : 0; tint[i] = glyph[i] || tripShade[t](r, g, b) ? 1 : 0; dark[i] = tint[i] && lum(r, g, b) < 100 ? 1 : 0;
-    }
-    const found = [];
-    for (let y = 16; y < H - 16; y++) for (let x = 16; x < W - 16; x++) {
-      let rim = 0, edge = 0, outside = 0, round = 0;
-      for (const [c, s] of ANGLES) {
-        rim += tint[Math.round(y + s * 8) * W + Math.round(x + c * 8)];
-        edge += dark[Math.round(y + s * 8) * W + Math.round(x + c * 8)];
-        if (onMap(model, fit, x + c * 14, y + s * 14)) { round++; outside += tint[Math.round(y + s * 14) * W + Math.round(x + c * 14)]; }
-      }
-      if (rim < 26 || edge < 18 || outside > round * 0.4 || !onMap(model, fit, x, y)) continue;
-      let area = 0, in1 = 0, mid = 0, sym = 0;
-      for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) {
-        const d = dx * dx + dy * dy, k = (y + dy) * W + x + dx;
-        if (d > 64) continue;
-        area++; in1 += tint[k];
-        if (d <= 30) { mid++; sym += glyph[k]; }
-      }
-      if (in1 < area * 0.85 || sym < mid * 0.4 || sym > mid * 0.9) continue;
-      found.push({ x, y, team: t, score: rim + edge + outside * -1 + in1 / 8 });
-    }
-    found.sort((a, b) => b.score - a.score);
-    for (const p of found) if (!out.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 15)) out.push(p);
-  }
-  for (const p of out) p.patch = patchAt(px, fit, p.x, p.y);
-  return out;
-}
-
 export function findTrips(px, model, fit) {
   const out = [];
   for (let t = 0; t < 2; t++) {
@@ -391,72 +357,80 @@ export function trackTrips(frames, maxGap = 12) {
 }
 
 // --- ability icons ----------------------------------------------------------------------
-// Devices and deployables show as a small dark disc with a light symbol on it. Which ability
-// it is comes from the symbol: the crop is kept so the same symbol can be grouped and named.
-export const PATCH = 20;
+// Devices and deployables show as a small round marker, green or red and darker than the floor,
+// with the ability's symbol on it. Anywhere that looks like a marker is shown to the model in
+// icons.js, which says which ability it is, or that it isn't one (an agent's face, a bit of wall).
 export function findIcons(px, model, fit) {
-  const L = new Float32Array(W * H), yellow = new Uint8Array(W * H);
+  if (!ICONS.ready()) return [];
+  const tint = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) {
     const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
-    L[i] = lum(r, g, b); yellow[i] = r > 150 && g > 140 && b < 90 ? 1 : 0;
+    tint[i] = lum(r, g, b) < 108 && Math.max(r, g, b) - Math.min(r, g, b) > 14 && (r > g || g > r) ? 1 : 0;
   }
-  const disc = [];
-  for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) if (dx * dx + dy * dy <= 49) disc.push(dy * W + dx);
-  const found = [];
-  for (let y = 16; y < H - 16; y++) for (let x = 16; x < W - 16; x++) {
-    const k = y * W + x;
+  const spots = [];
+  for (let y = 16; y < H - 16; y += 2) for (let x = 16; x < W - 16; x += 2) {
     let rim = 0;
-    for (const [c, s] of ANGLES) if (L[Math.round(y + s * 9) * W + Math.round(x + c * 9)] < 80) rim++;
-    if (rim < 23 || !onMap(model, fit, x, y)) continue;
-    // Not a hole in the map with its outline round it: the map picture has floor here.
-    let ground = 0;
-    for (const [c, s] of ANGLES) for (const r of [4, 8]) ground += onMap(model, fit, x + c * r, y + s * r) ? 1 : 0;
-    if (ground < 45) continue;
-    let dark = 0, light = 0, gold = 0, lx = 0, ly = 0;
-    for (const d of disc) {
-      const v = L[k + d];
-      if (v < 75) dark++; else if (v > 125) { light++; lx += d - Math.round(d / W) * W; ly += Math.round(d / W); }
-      gold += yellow[k + d];
-    }
-    if (dark < disc.length * 0.45 || light < disc.length * 0.055 || light > disc.length * 0.45 || gold > 5) continue;
+    for (const [c, s] of ANGLES) rim += tint[Math.round(y + s * 7) * W + Math.round(x + c * 7)];
+    if (rim < ANGLES.length * 0.55 || !onMap(model, fit, x, y)) continue;
     let outside = 0;
-    for (const [c, s] of ANGLES) if (L[Math.round(y + s * 14) * W + Math.round(x + c * 14)] < 80) outside++;
-    if (outside > 16) continue;
-    found.push({ x, y, score: rim + dark / 8 - Math.hypot(lx / light, ly / light) * 3 });
+    for (const [c, s] of ANGLES) outside += tint[Math.round(y + s * 13) * W + Math.round(x + c * 13)];
+    if (outside > ANGLES.length * 0.6) continue;
+    spots.push({ x, y, score: rim - outside / 4 });
   }
-  found.sort((a, b) => b.score - a.score);
+  spots.sort((a, b) => b.score - a.score);
+  // Middle each one on its marker, then look at it once.
+  const centres = [];
+  for (const p of spots) {
+    if (centres.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 6)) continue;
+    let { x, y } = p;
+    for (let n = 0; n < 2; n++) {
+      let sx = 0, sy = 0, count = 0;
+      for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) {
+        if (dx * dx + dy * dy > 81 || !tint[(y + dy) * W + x + dx]) continue;
+        sx += dx; sy += dy; count++;
+      }
+      if (count) { x += Math.round(sx / count); y += Math.round(sy / count); }
+      x = Math.max(16, Math.min(W - 17, x)); y = Math.max(16, Math.min(H - 17, y));
+    }
+    if (!centres.some(q => Math.hypot(q.x - x, q.y - y) < 6)) centres.push({ x, y });
+    if (centres.length >= 60) break;
+  }
+  const found = [];
+  for (const c of centres) {
+    const chances = ICONS.classify(patchAt(px, fit, c.x, c.y, ICONS.SIZE));
+    // Told which agents are playing, only their abilities are in the running.
+    let best = 0, total = chances[0];
+    for (let i = 1; i < chances.length; i++) {
+      if (fit.agents?.length && !fit.agents.some(a => ICONS.NAMES[i].startsWith(a + " "))) continue;
+      total += chances[i];
+      if (!best || chances[i] > chances[best]) best = i;
+    }
+    if (!best || chances[best] / total < 0.5 || chances[best] < 0.15) continue;
+    // Red or green, whichever the marker is.
+    let red = 0;
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+      if (dx * dx + dy * dy > 49) continue;
+      const k = ((c.y + dy) * W + c.x + dx) * 4;
+      red += px[k] - px[k + 1];
+    }
+    found.push({ x: c.x, y: c.y, team: red > 0 ? 1 : 0, name: ICONS.NAMES[best], sure: chances[best] / total });
+  }
+  found.sort((a, b) => b.sure - a.sure);
   const out = [];
-  for (const p of found) if (!out.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 15)) out.push(p);
-  for (const p of out) p.patch = patchAt(px, fit, p.x, p.y);
+  for (const p of found) if (!out.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 14)) out.push(p);
   return out;
 }
 
 // The symbol is drawn upright on screen: turn the straightened crop back the same way.
-function patchAt(px, fit, x, y) {
-  const patch = new Uint8Array(PATCH * PATCH * 3);
-  for (let j = 0; j < PATCH; j++) for (let i = 0; i < PATCH; i++) {
-    let u = i - PATCH / 2, v = j - PATCH / 2;
+function patchAt(px, fit, x, y, size) {
+  const patch = new Uint8Array(size * size * 3);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    let u = i - size / 2, v = j - size / 2;
     for (let q = 0; q < (fit.rot || 0); q++) [u, v] = [v, -u - 1];
     const at = ((y + v) * W + x + u) * 4;
-    patch.set([px[at], px[at + 1], px[at + 2]], (j * PATCH + i) * 3);
+    patch.set([px[at], px[at + 1], px[at + 2]], (j * size + i) * 3);
   }
   return patch;
-}
-
-// How alike two crops are, -1..1, allowing them to sit a pixel apart.
-export function alike(a, b) {
-  let best = -1;
-  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-    let n = 0, sa = 0, sb = 0, aa = 0, bb = 0, ab = 0;
-    for (let y = 4; y < PATCH - 4; y++) for (let x = 4; x < PATCH - 4; x++) {
-      const i = (y * PATCH + x) * 3, j = ((y + dy) * PATCH + x + dx) * 3;
-      const u = a[i] + a[i + 1] + a[i + 2], v = b[j] + b[j + 1] + b[j + 2];
-      n++; sa += u; sb += v; aa += u * u; bb += v * v; ab += u * v;
-    }
-    const d = Math.sqrt((aa - sa * sa / n) * (bb - sb * sb / n));
-    if (d > 0) best = Math.max(best, (ab - sa * sb / n) / d);
-  }
-  return best;
 }
 
 // --- short team-coloured lines: a wide trapwire, a short wall ------------------------------
@@ -502,9 +476,9 @@ export function findSpike(px, model, fit) {
 
 export function readFrame(px, model, fit) {
   const players = findPlayers(px, model, fit);
-  // A device says whose it is, so it wins over the plain icon read, and its symbol is not a Cypher trip.
-  const devices = findDevices(px, model, fit), clear = o => !devices.some(d => Math.hypot(d.x - o.x, d.y - o.y) < 11);
-  return { players, walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), trips: findTrips(px, model, fit).filter(clear), icons: [...devices, ...findIcons(px, model, fit).filter(clear)], wires: findWires(px, model, fit, players).filter(clear), spike: findSpike(px, model, fit) };
+  // What is on a marker is the ability's symbol, not a Cypher trip or a wire.
+  const icons = findIcons(px, model, fit), clear = o => !icons.some(d => Math.hypot(d.x - o.x, d.y - o.y) < 11);
+  return { players, walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), trips: findTrips(px, model, fit).filter(clear), icons, wires: findWires(px, model, fit, players).filter(clear), spike: findSpike(px, model, fit) };
 }
 
 // --- over time --------------------------------------------------------------------------

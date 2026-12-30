@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261229o";
-import { CANON } from "./find.js?v=20261229o";
+import * as P from "./parse.js?v=20261229p";
+import { CANON } from "./find.js?v=20261229p";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {
@@ -66,20 +66,23 @@ function trackWires(frames, blocked) {
   return tracks.filter(k => k.seen >= 3 && k.t1 - k.t0 >= 3 && !blocked.some(b => Math.hypot(b.x - k.x, b.y - k.y) < 9));
 }
 
+// A marker stays put. Every look at it is a vote on what it is, and it has to be seen a few times.
 function trackIcons(frames) {
   const tracks = [];
   for (const f of frames) for (const i of f.icons || []) {
-    const hit = tracks.find(k => f.t - k.t1 <= 12 && Math.hypot(k.x - i.x, k.y - i.y) < 6 && P.alike(k.patch, i.patch) > 0.55);
-    if (hit) { hit.t1 = f.t; hit.seen++; hit.patches.push(i.patch); }
-    else tracks.push({ x: i.x, y: i.y, team: i.team ?? null, patch: i.patch, patches: [i.patch], t0: f.t, t1: f.t, seen: 1 });
+    let hit = tracks.find(k => f.t - k.t1 <= 12 && k.team === i.team && Math.hypot(k.x - i.x, k.y - i.y) < 7);
+    if (!hit) tracks.push(hit = { x: i.x, y: i.y, team: i.team, votes: {}, t0: f.t, t1: f.t, seen: 0 });
+    hit.t1 = f.t; hit.seen++; hit.votes[i.name] = (hit.votes[i.name] || 0) + i.sure;
   }
-  // The crop most like the others is the cleanest one.
-  return tracks.filter(k => k.seen >= 3 && k.t1 - k.t0 >= 3).map(k => {
-    const some = k.patches.filter((_, i) => i % Math.ceil(k.patches.length / 12) === 0);
-    let best = some[0], score = -1e9;
-    for (const a of some) { const s = some.reduce((n, b) => n + P.alike(a, b), 0); if (s > score) { score = s; best = a; } }
-    return { x: k.x, y: k.y, team: k.team, t0: k.t0, t1: k.t1, patch: best };
-  });
+  const out = [];
+  for (const k of tracks) {
+    if (k.seen < 3 || k.t1 - k.t0 < 3) continue;
+    const [name, sum] = Object.entries(k.votes).sort((a, b) => b[1] - a[1])[0];
+    // Most looks have to agree, and be fairly sure of it.
+    if (sum / k.seen < 0.55) continue;
+    out.push({ x: k.x, y: k.y, team: k.team, name, sure: sum / k.seen, t0: k.t0, t1: k.t1 });
+  }
+  return out;
 }
 
 // kind: "broadcast", "player", or nothing to work it out.
@@ -103,7 +106,7 @@ export function analyze(input, kind) {
     uses.push({ kind: "line", team: w.team, at: map(w.x, w.y), pts: [map(w.x - dx, w.y - dy), map(w.x + dx, w.y + dy)], t0: w.t0, t1: w.t1 });
   }
   for (const s of P.trackTrips(frames)) if (!by(s.x, s.y)) uses.push({ kind: "trip", team: s.team, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
-  for (const i of icons) uses.push({ kind: "device", team: i.team, at: map(i.x, i.y), patch: i.patch, t0: i.t0, t1: i.t1 });
+  for (const i of icons) uses.push({ kind: "device", team: i.team, at: map(i.x, i.y), name: i.name, t0: i.t0, t1: i.t1 });
   for (const u of uses) {
     let n = -1;
     while (n + 1 < rounds.length && rounds[n + 1].start <= u.t0 + 1) n++;
@@ -111,20 +114,4 @@ export function analyze(input, kind) {
     u.t = n < 0 ? u.t0 : u.t0 - rounds[n].start;
   }
   return { broadcast, rounds, uses: uses.sort((a, b) => a.t0 - b.t0) };
-}
-
-// Same symbol, same group. named: [{ patch, name }] from earlier; returns [{ patch, name }] and sets u.group.
-export function groupIcons(uses, named = []) {
-  const groups = [];
-  for (const u of uses) {
-    if (u.kind !== "device") continue;
-    let best = -1, score = 0.62;
-    groups.forEach((g, i) => { const s = P.alike(g.patch, u.patch); if (s > score) { score = s; best = i; } });
-    if (best < 0) {
-      const known = named.map(n => ({ n, s: P.alike(n.patch, u.patch) })).sort((a, b) => b.s - a.s)[0];
-      best = groups.push({ patch: u.patch, name: known && known.s > 0.7 ? known.n.name : "" }) - 1;
-    }
-    u.group = best;
-  }
-  return groups;
 }

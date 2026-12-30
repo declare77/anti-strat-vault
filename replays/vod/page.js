@@ -1,9 +1,10 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261229o";
-import * as F from "./find.js?v=20261229o";
-import * as E from "./events.js?v=20261229o";
-import { cluster } from "../js/spots.js?v=20261229o";
+import * as P from "./parse.js?v=20261229p";
+import * as F from "./find.js?v=20261229p";
+import * as E from "./events.js?v=20261229p";
+import * as ICONS from "./icons.js?v=20261229p";
+import { cluster } from "../js/spots.js?v=20261229p";
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -22,6 +23,11 @@ const video = document.createElement("video");
 video.muted = true; video.playsInline = true; video.preload = "auto";
 
 for (const m of P.MAPS) $("map").add(new Option(cap(m), m));
+// Only agents with something that shows as a marker on the minimap matter.
+for (const name of new Set(ICONS.NAMES.slice(1).map(n => n.split(" ")[0]))) {
+  const l = el("label"), c = document.createElement("input");
+  c.type = "checkbox"; c.value = name; l.append(c, el("span", "", name)); $("agents").append(l);
+}
 
 // --- the source and the box on it ----------------------------------------------------
 const boxH = () => box.w * F.RH / F.RW;
@@ -137,10 +143,14 @@ async function locate(px, last) {
     (i, n) => { if (!last) $("status").textContent = `Looking for the minimap (${i}/${n} maps)`; });
 }
 
+let loading = null;
+const iconModel = () => loading ||= fetch("icons/model.bin?v=20261229p").then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ICONS.setModel).catch(e => { loading = null; throw e; });
+
 $("stopBtn").onclick = () => stop = true;
 $("readBtn").addEventListener("click", async () => {
   if (!source) return;
   stop = false;
+  try { await iconModel(); } catch { $("status").textContent = "Couldn't load the icon reader. Try again."; return; }
   $("readBtn").disabled = true; $("stopBtn").classList.remove("hide");
   const frames = [];
   let fit = null, missed = 0, wait = 0, skipped = 0;
@@ -160,7 +170,7 @@ $("readBtn").addEventListener("click", async () => {
     missed = 0;
     const flat = F.straighten(px, fit);
     preview(flat);
-    frames.push({ t, spawn: E.atSpawn(flat, models[fit.name]), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot }) });
+    frames.push({ t, spawn: E.atSpawn(flat, models[fit.name]), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot, agents: [...$("agents").querySelectorAll(":checked")].map(c => c.value) }) });
   };
   try {
     if (source.kind === "shots") {
@@ -196,42 +206,31 @@ $("readBtn").addEventListener("click", async () => {
 });
 
 // --- kept in this browser -----------------------------------------------------------------
-const KEY = "vsb-vod-matches", NAMES = "vsb-vod-icons";
-const toText = bytes => btoa(String.fromCharCode(...bytes));
-const fromText = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
-function load(key) {
-  try { return JSON.parse(localStorage.getItem(key) || "[]").map(m => key === KEY ? { ...m, uses: m.uses.map(u => u.patch ? { ...u, patch: fromText(u.patch) } : u) } : { ...m, patch: fromText(m.patch) }); }
-  catch { return []; }
-}
-let matches = load(KEY), named = load(NAMES);
+const KEY = "vsb-vod-matches";
+// Reads saved by the earlier version kept blurry crops instead of names: those icons are dropped.
+const tidy = list => list.map(m => ({ ...m, uses: m.uses.filter(u => u.kind !== "device" || u.name) }));
+function load() { try { return tidy(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { return []; } }
+let matches = load();
 function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(matches.map(m => ({ ...m, uses: m.uses.map(u => u.patch ? { ...u, patch: toText(u.patch) } : u) }))));
-    localStorage.setItem(NAMES, JSON.stringify(named.map(n => ({ name: n.name, patch: toText(n.patch) }))));
-  } catch { $("status").textContent = "This browser is out of space. Remove an older VOD."; }
+  try { localStorage.setItem(KEY, JSON.stringify(matches)); }
+  catch { $("status").textContent = "This browser is out of space. Remove an older VOD."; }
 }
 function keep(match) { matches.push(match); save(); }
 // One map already read, so the results can be seen without a video.
 $("exampleBtn").onclick = async () => {
-  const res = await fetch("example-corrode.json?v=20261229o");
+  const res = await fetch("example-corrode.json?v=20261229p");
   if (!res.ok) { alert("Couldn't load the example."); return; }
   const m = await res.json();
   matches = matches.filter(x => x.id !== m.id);
   view.map = m.map; view.side = ""; view.off.clear();
-  const { names = [], ...match } = m;
-  for (const n of names) {
-    const patch = fromText(n.patch);
-    named = named.filter(x => P.alike(x.patch, patch) <= 0.7);
-    named.push({ name: n.name, patch });
-  }
-  keep({ ...match, uses: match.uses.map(u => u.patch ? { ...u, patch: fromText(u.patch) } : u) });
+  keep(m);
   show(); $("results").scrollIntoView({ behavior: "smooth" });
 };
 
 // --- usual spots ------------------------------------------------------------------------------
 const view = { map: "", side: "", off: new Set() };
 const REACH = { smoke: 0.03, wall: 0.05, line: 0.03, trip: 0.025, device: 0.022 };
-const KIND = { smoke: "Smoke", wall: "Wall", line: "Trip line or short wall", trip: "Cypher trip", device: "Ability icon" };
+const KIND = { smoke: "Smoke", wall: "Wall", line: "Trip line or short wall", trip: "Cypher trip" };
 
 function collect() {
   const list = matches.filter(m => m.map === view.map), uses = [], flip = s => s === "atk" ? "def" : "atk";
@@ -247,11 +246,10 @@ function collect() {
       uses.push({ ...u, x: u.at[0], y: u.at[1], at: u.t0, key: r ? `${m.id}:${u.round}` : `${m.id}:${u.t0}` });
     }
   }
-  const groups = E.groupIcons(uses, named);
   const kinds = new Map();
   for (const u of uses) {
-    const id = u.kind === "device" ? `device:${u.group}` : u.kind === "wall" && u.curved ? "wall:curved" : u.kind;
-    if (!kinds.has(id)) kinds.set(id, { id, kind: u.kind, group: u.kind === "device" ? groups[u.group] : null, name: u.kind === "device" ? groups[u.group].name || "Ability icon" : id === "wall:curved" ? "Curved wall" : KIND[u.kind], uses: [] });
+    const id = u.kind === "device" ? `device:${u.name}` : u.kind === "wall" && u.curved ? "wall:curved" : u.kind;
+    if (!kinds.has(id)) kinds.set(id, { id, kind: u.kind, name: u.kind === "device" ? u.name : id === "wall:curved" ? "Curved wall" : KIND[u.kind], uses: [] });
     kinds.get(id).uses.push(u);
   }
   const spots = [];
@@ -260,33 +258,17 @@ function collect() {
   return { list, rounds, kinds: [...kinds.values()], spots };
 }
 
-// The game's own picture for an icon once it has a name; until then, the cut from the video.
-const OFFICIAL = new Set(["brimstone-stim-beacon", "chamber-trademark", "chamber-rendezvous", "cypher-trapwire", "cypher-cyber-cage", "cypher-spycam", "deadlock-gravnet", "deadlock-sonic-sensor", "fade-prowler", "fade-haunt", "fade-seize", "gekko-wingman", "gekko-dizzy", "gekko-mosh-pit", "gekko-thrash", "harbor-storm-surge", "hush-displacement", "hush-flow", "kay-o-zero-point", "killjoy-alarmbot", "killjoy-turret", "killjoy-nanoswarm", "killjoy-lockdown", "miks-m-pulse", "raze-boom-bot", "skye-trailblazer", "skye-seekers", "sova-recon-bolt", "sova-owl-drone", "tejo-stealth-drone", "veto-interceptor", "veto-chokehold", "veto-crosscut", "viper-snake-bite", "vyse-arc-rose", "vyse-razorvine", "vyse-shear", "waylay-refract", "yoru-gatecrash", "yoru-fakeout"]);
+// The game's own picture of the ability, ringed in the team's colour.
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const arts = {};
+const artOf = name => arts[name] ||= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `icons/${slug(name)}.png`; });
 function official(name, team) {
-  const id = slug(name);
-  if (!OFFICIAL.has(id)) return null;
-  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const c = document.createElement("canvas"); c.width = c.height = 64; c.className = "icon";
   const g = c.getContext("2d");
   g.fillStyle = "#0c131a"; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill();
   g.strokeStyle = team == null ? NEUTRAL : COLOURS[team]; g.lineWidth = 4; g.stroke();
-  const img = arts[id] ||= Object.assign(new Image(), { src: `icons/${id}.png` });
-  const put = () => g.drawImage(img, 12, 12, 40, 40);
-  img.complete && img.naturalWidth ? put() : img.addEventListener("load", put, { once: true });
+  c.ready = artOf(name).then(img => { if (img) g.drawImage(img, 12, 12, 40, 40); return c; });
   return c;
-}
-
-const thumbs = new WeakMap();
-function thumb(patch) {
-  if (!thumbs.has(patch)) {
-    const c = document.createElement("canvas"); c.width = c.height = P.PATCH;
-    const img = new ImageData(P.PATCH, P.PATCH);
-    for (let i = 0; i < P.PATCH * P.PATCH; i++) { img.data.set(patch.subarray(i * 3, i * 3 + 3), i * 4); img.data[i * 4 + 3] = Math.hypot(i % P.PATCH - 10, (i / P.PATCH | 0) - 10) <= 10.2 ? 255 : 0; }
-    c.getContext("2d").putImageData(img, 0, 0);
-    thumbs.set(patch, c);
-  }
-  return thumbs.get(patch);
 }
 
 let focus = null;
@@ -303,9 +285,7 @@ async function paint(spots) {
     else if (u.kind === "line") line(u.pts, colour, 7);
     else if (u.kind === "trip") { g.fillStyle = colour; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); }
     else {
-      const art = official(s.what.group.name, u.team);
-      if (art) { await (arts[slug(s.what.group.name)].decode().catch(() => {})); g.drawImage(official(s.what.group.name, u.team), x - 24, y - 24, 48, 48); }
-      else g.drawImage(thumb(s.what.group.patch), x - 24, y - 24, 48, 48);
+      g.drawImage(await official(s.what.name, u.team).ready, x - 24, y - 24, 48, 48);
     }
     if (s.rounds > 1) { g.fillStyle = "#0c131a"; g.beginPath(); g.arc(x + 22, y - 22, 15, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = "600 20px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(s.rounds, x + 22, y - 22); }
     g.globalAlpha = 1;
@@ -327,23 +307,8 @@ function show() {
     c.type = "checkbox"; c.checked = !view.off.has(k.id);
     c.onchange = () => { c.checked ? view.off.delete(k.id) : view.off.add(k.id); show(); };
     l.append(c);
-    if (k.group) { const i = official(k.group.name, k.uses[0].team) || el("canvas", "icon");
-      if (i.width === 64) i.className = "icon";
-      else { i.width = i.height = P.PATCH; i.getContext("2d").drawImage(thumb(k.group.patch), 0, 0); }
-      l.append(i); }
+    if (k.kind === "device") l.append(official(k.name, null));
     l.append(el("span", "", `${k.name} (${k.uses.length})`));
-    if (k.group) {
-      const b = el("button", "link", "name it"); b.type = "button";
-      b.onclick = e => {
-        e.preventDefault();
-        const name = prompt("What is this icon? (for example: Cypher trip)", k.group.name);
-        if (name == null) return;
-        named = named.filter(n => P.alike(n.patch, k.group.patch) <= 0.7);
-        if (name.trim()) named.push({ patch: k.group.patch, name: name.trim() });
-        save(); show();
-      };
-      l.append(b);
-    }
     return l;
   }));
   const shown = spots.map((s, i) => ({ s, i })).filter(({ s }) => !view.off.has(s.what.id));
@@ -367,7 +332,7 @@ function show() {
 $("spotMap").onchange = e => { view.map = e.target.value; view.off.clear(); show(); };
 for (const b of $("side").children) b.onclick = () => { view.side = b.dataset.side; show(); };
 $("exportBtn").onclick = () => {
-  const data = matches.filter(m => m.map === view.map).map(m => ({ ...m, uses: m.uses.map(({ patch, ...u }) => u) }));
+  const data = matches.filter(m => m.map === view.map);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
   a.download = `vod-${view.map}.json`; a.click();
