@@ -1,10 +1,10 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261229e";
-import { findMap, agentIcons } from "./assets.js?v=20261229e";
-import { gzip, gunzip } from "./library.js?v=20261229e";
-import { CATALOG, summarize } from "./spots.js?v=20261229e";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261230a";
+import { findMap, agentIcons } from "./assets.js?v=20261230a";
+import { gzip, gunzip } from "./library.js?v=20261230a";
+import { CATALOG, summarize } from "./spots.js?v=20261230a";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -16,7 +16,7 @@ export function makeStack({ read, watch, onChange, toast }) {
   const $ = id => document.getElementById(id);
   const canvas = $("stCanvas"), ctx = canvas.getContext("2d");
   const matches = []; // { id, name, raw: gzipped Blob, r: replay, key, team, include }
-  const F = { map: "", side: "def", buy: "", agent: "", util: true, trails: false, deaths: false, heat: false, opp: false, mode: "play", picks: new Set(), when: "any", once: false };
+  const F = { map: "", side: "def", buy: "", agent: "", util: true, trails: false, deaths: false, heat: false, opp: false, mode: "spots", picks: new Set(), when: "any", once: false };
   let T = 20, playing = false, last = 0, open = false, raf = 0, S = 800, dots = [], seq = 0;
   let spotsCache = null, spotsKey = "", abColors = new Map(), focus = null, hits = [], started = false;
   let view = null, viewKey = "", icons = {}, heatCache = null, heatKey = "", dirty = true, busyMsg = "";
