@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261229p";
-import { CANON } from "./find.js?v=20261229p";
+import * as P from "./parse.js?v=20261230a";
+import { CANON } from "./find.js?v=20261230a";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {

@@ -8,8 +8,8 @@
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
 </script>
-<script src="brand.js?v=20261229p"></script>
-<link rel="stylesheet" href="style.css?v=20261229p">
+<script src="brand.js?v=20261230a"></script>
+<link rel="stylesheet" href="style.css?v=20261230a">
 </head>
 <body class="empty">
 <header class="top">
@@ -59,7 +59,7 @@
 
     <button type="button" class="stackcta" id="stackCta">
       <span><strong>Scout <em>New</em></strong>
-      <span>Load several matches on one map and see where a team stands and what utility they use, every round at once.</span></span>
+      <span>Load several matches on one map and see where a team usually puts their utility.</span></span>
       <i aria-hidden="true">→</i>
     </button>
 
@@ -163,7 +163,8 @@
     <div class="st-saved" id="stSaved" hidden></div>
     <p class="st-busy" id="stBusy" hidden><i class="spin" aria-hidden="true"></i><span></span></p>
     <div id="stBody" hidden>
-      <div class="st-field"><div class="seg" id="stMode"><button type="button" data-mode="play">Play rounds</button><button type="button" data-mode="spots">Util spots</button></div></div>
+      <!-- Play rounds is tucked away: Scout is about util spots -->
+      <div class="st-field" style="display:none"><div class="seg" id="stMode"><button type="button" data-mode="play">Play rounds</button><button type="button" data-mode="spots">Util spots</button></div></div>
       <label class="st-field"><span>Map</span><select id="stMapSel"></select></label>
       <div class="st-field"><span>Side</span>
         <div class="seg" id="stSide"><button type="button" data-side="def">Defense</button><button type="button" data-side="atk">Attack</button></div></div>
@@ -171,7 +172,7 @@
         <option value="">All rounds</option><option value="pistol">Pistol</option><option value="eco">Eco</option>
         <option value="half">Half buy</option><option value="full">Full buy</option></select></label>
       <div id="stSpotOpts" hidden>
-        <p class="st-nodata">Utility only: where abilities usually get placed. For where players stand, use Play rounds.</p>
+        <p class="st-nodata">Where abilities usually get placed, across every match you add.</p>
         <div class="st-field"><span>Abilities</span><div id="stAbils"></div>
           <p class="st-nodata" id="stNoData"></p>
           <button type="button" class="st-link" id="stClear">Clear all</button></div>
@@ -214,6 +215,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/main.js?v=20261229p"></script>
+<script type="module" src="js/main.js?v=20261230a"></script>
 </body>
 </html>

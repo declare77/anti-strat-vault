@@ -1,10 +1,10 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261229p";
-import * as F from "./find.js?v=20261229p";
-import * as E from "./events.js?v=20261229p";
-import * as ICONS from "./icons.js?v=20261229p";
-import { cluster } from "../js/spots.js?v=20261229p";
+import * as P from "./parse.js?v=20261230a";
+import * as F from "./find.js?v=20261230a";
+import * as E from "./events.js?v=20261230a";
+import * as ICONS from "./icons.js?v=20261230a";
+import { cluster } from "../js/spots.js?v=20261230a";
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -144,7 +144,7 @@ async function locate(px, last) {
 }
 
 let loading = null;
-const iconModel = () => loading ||= fetch("icons/model.bin?v=20261229p").then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ICONS.setModel).catch(e => { loading = null; throw e; });
+const iconModel = () => loading ||= fetch("icons/model.bin?v=20261230a").then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ICONS.setModel).catch(e => { loading = null; throw e; });
 
 $("stopBtn").onclick = () => stop = true;
 $("readBtn").addEventListener("click", async () => {
@@ -218,7 +218,7 @@ function save() {
 function keep(match) { matches.push(match); save(); }
 // One map already read, so the results can be seen without a video.
 $("exampleBtn").onclick = async () => {
-  const res = await fetch("example-corrode.json?v=20261229p");
+  const res = await fetch("example-corrode.json?v=20261230a");
   if (!res.ok) { alert("Couldn't load the example."); return; }
   const m = await res.json();
   matches = matches.filter(x => x.id !== m.id);

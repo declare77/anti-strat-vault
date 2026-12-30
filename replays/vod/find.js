@@ -2,7 +2,7 @@
 // broadcast), at any size and turned any quarter, and straightens it for parse.js to read.
 // Pure functions on RGBA pixels. "Region" = the top left 720 x 600 of the frame as it would be
 // at 1920 x 1080.
-import { W, H, MAPS } from "./parse.js?v=20261229p";
+import { W, H, MAPS } from "./parse.js?v=20261230a";
 export const RW = 720, RH = 600;
 export const CANON = { s: 0.405, ox: 21, oy: 11 };
 
