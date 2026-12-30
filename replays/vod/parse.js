@@ -436,7 +436,7 @@ function patchAt(px, fit, x, y) {
   const patch = new Uint8Array(PATCH * PATCH * 3);
   for (let j = 0; j < PATCH; j++) for (let i = 0; i < PATCH; i++) {
     let u = i - PATCH / 2, v = j - PATCH / 2;
-    for (let q = 0; q < (fit.rot || 0); q++) [u, v] = [-v - 1, u];
+    for (let q = 0; q < (fit.rot || 0); q++) [u, v] = [v, -u - 1];
     const at = ((y + v) * W + x + u) * 4;
     patch.set([px[at], px[at + 1], px[at + 2]], (j * PATCH + i) * 3);
   }
