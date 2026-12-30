@@ -1,10 +1,11 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261230a";
-import { findMap, agentIcons } from "./assets.js?v=20261230a";
-import { gzip, gunzip } from "./library.js?v=20261230a";
-import { CATALOG, summarize } from "./spots.js?v=20261230a";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261230b";
+import { findMap, agentIcons } from "./assets.js?v=20261230b";
+import { gzip, gunzip } from "./library.js?v=20261230b";
+import { CATALOG, summarize } from "./spots.js?v=20261230b";
+import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261230b";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -16,6 +17,7 @@ export function makeStack({ read, watch, onChange, toast }) {
   const $ = id => document.getElementById(id);
   const canvas = $("stCanvas"), ctx = canvas.getContext("2d");
   const matches = []; // { id, name, raw: gzipped Blob, r: replay, key, team, include }
+  let vods = [];      // VOD reads: { id, read, key, include, flip }
   const F = { map: "", side: "def", buy: "", agent: "", util: true, trails: false, deaths: false, heat: false, opp: false, mode: "spots", picks: new Set(), when: "any", once: false };
   let T = 20, playing = false, last = 0, open = false, raf = 0, S = 800, dots = [], seq = 0;
   let spotsCache = null, spotsKey = "", abColors = new Map(), focus = null, hits = [], started = false;
@@ -45,6 +47,54 @@ export function makeStack({ read, watch, onChange, toast }) {
     }
   }
   const shown = (onlyIncluded = true) => matches.filter(m => m.key === F.map && (!onlyIncluded || m.include));
+  const vodsShown = (onlyIncluded = true) => vods.filter(m => m.key === F.map && (!onlyIncluded || m.include));
+  const total = () => matches.length + vods.length;
+
+  // ---- VODs ------------------------------------------------------------------------------
+  // The reader keeps what it read in this browser; Scout picks it up from there.
+  function loadVods() {
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(VOD_KEY) || "[]"); } catch { /* storage blocked */ }
+    const old = new Map(vods.map(v => [v.id, v]));
+    vods = saved.filter(r => r?.map && r.rounds && r.uses)
+      .map(read => ({ include: true, flip: false, ...old.get(read.id), id: read.id, key: read.map.toLowerCase(), read }));
+  }
+  function forgetVod(id) {
+    try { localStorage.setItem(VOD_KEY, JSON.stringify(JSON.parse(localStorage.getItem(VOD_KEY) || "[]").filter(r => r.id !== id))); } catch { /* storage blocked */ }
+    loadVods();
+  }
+  // Each VOD's uses for one side, in game units. Buy type and plant aren't known from a video,
+  // so VODs sit out when rounds are filtered by either.
+  function vodData(side) {
+    if (!view?.toGame || (side && (F.buy || F.when !== "any"))) return [];
+    return vodsShown().map(m => vodSide(m, side, view.toGame));
+  }
+
+  function openReader() {
+    closeReader();
+    const box = document.createElement("div");
+    box.id = "stVodBox"; box.className = "st-vodbox";
+    const bar = document.createElement("div"), title = document.createElement("b"), x = document.createElement("button");
+    title.textContent = "Add a VOD"; x.type = "button"; x.className = "btn ghost"; x.textContent = "Close";
+    x.onclick = closeReader;
+    bar.append(title, x);
+    const f = document.createElement("iframe");
+    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261230b";
+    box.append(bar, f);
+    document.body.appendChild(box);
+  }
+  function closeReader() { $("stVodBox")?.remove(); }
+  window.addEventListener("message", e => {
+    const frame = $("stVodBox")?.querySelector("iframe");
+    if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow || e.data?.type !== "vsb-vod-done") return;
+    closeReader(); loadVods();
+    const m = vods.find(v => v.id === e.data.id);
+    if (!m) return;
+    F.map = m.key; m.include = true; viewKey = ""; started = false; F.picks.clear(); refresh();
+    const n = m.read.uses.length, rounds = m.read.rounds.length;
+    toast(`VOD added: ${n} things found over ${rounds} ${rounds === 1 ? "round" : "rounds"}.`, 7000);
+  });
+  $("stVodBtn").onclick = openReader;
 
   // ---- rounds ----------------------------------------------------------------------------
   function buyType(m, r, team) {
@@ -88,17 +138,19 @@ export function makeStack({ read, watch, onChange, toast }) {
   // ---- map -------------------------------------------------------------------------------
   async function loadView() {
     const key = F.map, m0 = shown(false)[0];
-    if (!m0) { view = null; return; }
+    if (!m0 && !vodsShown(false).length) { view = null; return; }
     if (viewKey === key && view) return;
     viewKey = key; view = null;
     let v = null;
-    if (m0.r.map.coord === "game") {
-      const found = await findMap(m0.r.map.mapUrl || m0.r.map.name);
-      if (found) v = { image: found.image, toUV: found.toUV, name: found.name };
+    if (!m0 || m0.r.map.coord === "game") {
+      const found = await findMap(m0 ? m0.r.map.mapUrl || m0.r.map.name : key);
+      if (found) v = { image: found.image, toUV: found.toUV, toGame: toGameFrom(found.toUV), name: found.name };
+      if (!found && !m0) { viewKey = ""; return; }
       if (!v) v = { toUV: fit() };
     } else v = { toUV: (x, y) => [x, y] };
     if (F.map !== key) return;
     view = v; dirty = true; heatKey = "";
+    if (vods.length) { spotsKey = ""; renderMode(); }
   }
   // No minimap transform: fit every position into the square (same axis swap as the viewer).
   function fit() {
@@ -214,8 +266,8 @@ export function makeStack({ read, watch, onChange, toast }) {
 
   // ---- usual spots -----------------------------------------------------------------------
   function spotsNow() {
-    const key = [F.map, F.side, F.buy, F.when, shown().map(m => m.id + m.team).join()].join("|");
-    if (key !== spotsKey) { spotsKey = key; spotsCache = summarize(rounds(), F.when); focus = null; hidePick(); }
+    const key = [F.map, F.side, F.buy, F.when, shown().map(m => m.id + m.team).join(), vodsShown().map(m => m.id + (m.flip ? "f" : "")).join(), !!view?.toGame].join("|");
+    if (key !== spotsKey) { spotsKey = key; spotsCache = summarize(rounds(), F.when, vodData(F.side)); focus = null; hidePick(); }
     return spotsCache;
   }
   // One-off spots are noise once an ability has been seen a few times.
@@ -242,6 +294,9 @@ export function makeStack({ read, watch, onChange, toast }) {
           ctx.fillStyle = col + hex(0.9 * k);
           for (const u of s.uses) { const [a1, b1] = px(u.x, u.y); ctx.beginPath(); ctx.arc(a1, b1, 0.0028 * S, 0, 7); ctx.fill(); }
           top = y - rr * 0.5; hitR = Math.max(rr, hitR);
+        } else if (s.rep.cloud) {
+          ctx.fillStyle = col + hex(0.8 * k);
+          for (const q of s.rep.cloud) { const [a1, b1] = px(q[0], q[1]); ctx.beginPath(); ctx.arc(a1, b1, 0.0038 * S, 0, 7); ctx.fill(); }
         } else if (s.rep.lines) {
           ctx.strokeStyle = col + hex(0.22 * k); ctx.lineWidth = 0.0018 * S;
           for (const u of s.uses) for (const line of u.lines || []) path(line);
@@ -277,7 +332,7 @@ export function makeStack({ read, watch, onChange, toast }) {
   }
 
   const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-  const usually = s => (s.uses.every(u => u.post) ? "after plant" : s.t < 0 ? "set in buy phase" : `around ${clock(s.t)} in`);
+  const usually = s => (s.uses.every(u => u.post) ? "after plant" : s.t == null ? "from VOD" : s.t < 0 ? "set in buy phase" : `around ${clock(s.t)} in`);
 
   function pickSpot(ab, i) {
     const a = spotsNow().find(x => x.def.id === ab), s = a?.spots[i];
@@ -289,7 +344,13 @@ export function makeStack({ read, watch, onChange, toast }) {
     box.querySelector("button").hidden = true;
     const wrap = box.querySelector(".st-rounds"); wrap.innerHTML = "";
     const all = shown(false);
+    const videos = vodsShown(false);
     for (const u of s.seen.slice(0, 12)) {
+      if (u.vod) { // nothing to replay: say where in the video to look
+        const n = document.createElement("span");
+        n.textContent = `VOD ${videos.indexOf(u.m) + 1} at ${clock(u.at)}`;
+        wrap.appendChild(n); continue;
+      }
       const b = document.createElement("button"); b.type = "button";
       b.textContent = `M${all.indexOf(u.m) + 1} R${u.r.index + 1}`; b.title = "Watch this round";
       b.onclick = () => openRound(u.m, u.at + 1);
@@ -306,20 +367,23 @@ export function makeStack({ read, watch, onChange, toast }) {
 
   function renderSpotList() {
     const box = $("stSpotList");
-    box.hidden = F.mode !== "spots" || !matches.length;
+    box.hidden = F.mode !== "spots" || !total();
     if (box.hidden) return;
     const data = spotsNow().filter(a => F.picks.has(a.def.id));
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
     const at = box.scrollTop; box.innerHTML = "";
-    const n = shown().length, side = F.side === "def" ? "defense" : "attack";
+    const data2 = vodData(F.side), vn = vodsShown().length;
+    const n = shown().length + vn, side = F.side === "def" ? "defense" : "attack";
     box.appendChild(el("p", "sl-note" + (n < 3 ? " warn" : ""), n < 3
       ? `Only ${n} ${n === 1 ? "match" : "matches"} here. Add more before you trust a pattern.`
-      : `${n} matches · ${side} · ${rounds().length} rounds`));
+      : `${n} matches · ${side} · ${rounds().length + data2.reduce((t, v) => t + v.keys.length, 0)} rounds`));
+    if (vn && (F.buy || F.when !== "any")) box.appendChild(el("p", "sl-note warn", "VODs are left out while you filter by buy or timing: a video doesn't say either."));
+    else if (vn) box.appendChild(el("p", "sl-note", "VOD reading is early. Check it against the video." + (vodsShown().some(v => v.read.broadcast) ? " Broadcasts count both teams, by side, and smokes show under both sides." : "")));
     if (!data.length) box.appendChild(el("p", "sl-note", F.picks.size ? `Nothing found for that on ${side} with these filters.` : "Pick an ability to see where it usually goes."));
     for (const a of data) {
       const head = el("div", "sl-head"); head.style.setProperty("--c", abColors.get(a.def.id));
       head.appendChild(el("b", "", `${a.def.agent} ${a.def.name}`));
-      head.appendChild(el("span", "", `used in ${a.used} of ${a.of} ${side} rounds with ${a.def.agent}`));
+      head.appendChild(el("span", "", a.def.agent === "VOD" ? `seen in ${a.used} of ${a.of} rounds` : `used in ${a.used} of ${a.of} ${side} rounds with ${a.def.agent}`));
       box.appendChild(head);
       const list = visible(a);
       list.slice(0, 8).forEach((s, k) => {
@@ -339,13 +403,13 @@ export function makeStack({ read, watch, onChange, toast }) {
 
   // The ability buttons, grouped by agent. Colours stay with an ability whichever side is shown.
   function renderAbilities() {
-    const ever = summarize(shown().flatMap(m => m.r.rounds.map(r => ({ m, r }))));
+    const ever = summarize(shown().flatMap(m => m.r.rounds.map(r => ({ m, r }))), "any", vodData(null));
     abColors = new Map(ever.map((a, i) => [a.def.id, PALETTE[i % PALETTE.length]]));
     const now = spotsNow();
     if (!started && now.length) { started = true; F.picks.add([...now].sort((a, b) => b.used - a.used)[0].def.id); }
     const have = new Set(now.map(a => a.def.id));
     const byAgent = new Map();
-    for (const d of CATALOG) if (abColors.has(d.id) && (have.has(d.id) || F.picks.has(d.id))) byAgent.set(d.agent, [...(byAgent.get(d.agent) || []), d]);
+    for (const { def: d } of ever) if (have.has(d.id) || F.picks.has(d.id)) byAgent.set(d.agent, [...(byAgent.get(d.agent) || []), d]);
     const wrap = $("stAbils"); wrap.innerHTML = "";
     const redraw = () => { focus = null; hidePick(); renderAbilities(); renderSpotList(); dirty = true; };
     for (const [agent, defs] of byAgent) {
@@ -373,7 +437,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     for (const b of $("stMode").children) b.classList.toggle("on", b.dataset.mode === F.mode);
     $("stPlayOpts").hidden = spots; $("stSpotOpts").hidden = !spots; $("stClock").hidden = spots;
     $("stackView").classList.toggle("spots", spots);
-    if (spots && matches.length) renderAbilities();
+    if (spots && total()) renderAbilities();
     renderSpotList();
   }
 
@@ -452,6 +516,7 @@ export function makeStack({ read, watch, onChange, toast }) {
   function renderSide() {
     const maps = new Map();
     for (const m of matches) maps.set(m.key, { name: m.r.map.name, n: (maps.get(m.key)?.n || 0) + 1 });
+    for (const v of vods) maps.set(v.key, { name: maps.get(v.key)?.name || v.key[0].toUpperCase() + v.key.slice(1), n: (maps.get(v.key)?.n || 0) + 1 });
     if (!maps.has(F.map)) F.map = [...maps].sort((a, b) => b[1].n - a[1].n)[0]?.[0] || "";
     const sel = $("stMapSel");
     sel.innerHTML = "";
@@ -475,6 +540,21 @@ export function makeStack({ read, watch, onChange, toast }) {
       ul.appendChild(li);
     });
 
+    vodsShown(false).forEach((m, i) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<label><input type="checkbox"><span class="lm"><b></b><span></span></span></label><button type="button" class="stflip">Other team</button><button type="button" class="strm" title="Delete this VOD read">✕</button>`;
+      const cb = li.querySelector("input"); cb.checked = m.include;
+      cb.onchange = () => { m.include = cb.checked; refresh(); };
+      li.querySelector("b").textContent = `VOD ${i + 1}` + (m.flip ? " · other team" : "");
+      li.querySelector("b").title = m.read.name || "";
+      li.querySelector(".lm span").textContent = `${m.read.broadcast ? "Broadcast" : "Player screen"} · ${m.read.rounds.length} rounds · ${m.read.name || ""}`;
+      const flip = li.querySelector(".stflip");
+      flip.hidden = m.read.broadcast;
+      flip.onclick = () => { m.flip = !m.flip; refresh(); };
+      li.querySelector(".strm").onclick = () => { if (confirm("Delete this VOD read? You'd have to read the video again.")) { forgetVod(m.id); refresh(); } };
+      ul.appendChild(li);
+    });
+
     const chips = $("stAgents"); chips.innerHTML = "";
     for (const [a] of agents) {
       const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (F.agent === a ? " on" : "");
@@ -485,10 +565,10 @@ export function makeStack({ read, watch, onChange, toast }) {
     }
     for (const b of $("stSide").children) b.classList.toggle("on", b.dataset.side === F.side);
     spotsKey = ""; focus = null; renderMode();
-    $("stEmpty").hidden = !!matches.length;
-    $("stBody").hidden = !matches.length;
+    $("stEmpty").hidden = !!total();
+    $("stBody").hidden = !total();
     $("stBusy").hidden = !busyMsg; $("stBusy").lastElementChild.textContent = busyMsg;
-    onChange(matches.length ? `${maps.get(F.map)?.name || ""} · ${shown().length} of ${shown(false).length} matches` : "");
+    onChange(total() ? `${maps.get(F.map)?.name || ""} · ${shown().length + vodsShown().length} of ${shown(false).length + vodsShown(false).length} matches` : "");
     const need = [...new Set(matches.flatMap(m => m.r.players.map(p => p.agent)))].filter(a => !icons[a]);
     if (need.length) agentIcons(need).then(got => { Object.assign(icons, got); dirty = true; });
   }
@@ -506,7 +586,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     if (matches.some(m => m.sig === sig)) return false;
     // Replays name maps by their internal codename; show the name players know.
     if (r.map.coord === "game") { const found = await findMap(r.map.mapUrl || r.map.name); if (found?.name) r.map.name = found.name; }
-    matches.push({ id: ++seq, sig, key, name, r, raw: await gzip(raw), include: true, flip: false });
+    matches.push({ id: ++seq, sig, key: String(r.map.name || key).toLowerCase(), name, r, raw: await gzip(raw), include: true, flip: false });
     return true;
   }
   let queue = Promise.resolve();
@@ -597,10 +677,10 @@ export function makeStack({ read, watch, onChange, toast }) {
     get size() { return matches.length; },
     show() {
       open = true; document.body.classList.remove("empty"); document.body.classList.add("stacking");
-      refresh(); resize(); cancelAnimationFrame(raf); raf = requestAnimationFrame(t => { last = t; frame(t); });
+      loadVods(); refresh(); resize(); cancelAnimationFrame(raf); raf = requestAnimationFrame(t => { last = t; frame(t); });
     },
     hide() {
-      open = false; playing = false; $("stPlay").textContent = "▶"; hidePick(); cancelAnimationFrame(raf);
+      open = false; playing = false; $("stPlay").textContent = "▶"; hidePick(); closeReader(); cancelAnimationFrame(raf);
       document.body.classList.remove("stacking");
     },
   };

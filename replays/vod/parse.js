@@ -1,7 +1,7 @@
 // Reads a VCT broadcast minimap (the panel top left of the video) frame by frame.
 // Pure functions on RGBA pixels, so the same code runs in the page and in a test.
 // Every frame is the broadcast's minimap panel scaled to W x H.
-import * as ICONS from "./icons.js?v=20261230a";
+import * as ICONS from "./icons.js?v=20261230b";
 
 export const W = 480, H = 440;
 // Where that panel sits in a 1920 x 1080 VCT broadcast.

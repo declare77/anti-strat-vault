@@ -1,12 +1,16 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261230a";
-import * as F from "./find.js?v=20261230a";
-import * as E from "./events.js?v=20261230a";
-import * as ICONS from "./icons.js?v=20261230a";
-import { cluster } from "../js/spots.js?v=20261230a";
+import * as P from "./parse.js?v=20261230b";
+import * as F from "./find.js?v=20261230b";
+import * as E from "./events.js?v=20261230b";
+import * as ICONS from "./icons.js?v=20261230b";
+import { cluster } from "../js/spots.js?v=20261230b";
 
 const $ = id => document.getElementById(id);
+// Opened from Scout: no results of its own, just hand back what was read.
+const embed = new URLSearchParams(location.search).has("embed");
+if (embed) document.documentElement.classList.add("embed");
+const tellScout = id => { if (embed) parent.postMessage({ type: "vsb-vod-done", id }, location.origin); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clock = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s % 60).padStart(2, "0"); };
 const seconds = t => t.trim().split(":").reduce((a, p) => a * 60 + (parseFloat(p) || 0), 0);
@@ -144,7 +148,7 @@ async function locate(px, last) {
 }
 
 let loading = null;
-const iconModel = () => loading ||= fetch("icons/model.bin?v=20261230a").then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ICONS.setModel).catch(e => { loading = null; throw e; });
+const iconModel = () => loading ||= fetch("icons/model.bin?v=20261230b").then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ICONS.setModel).catch(e => { loading = null; throw e; });
 
 $("stopBtn").onclick = () => stop = true;
 $("readBtn").addEventListener("click", async () => {
@@ -200,9 +204,12 @@ $("readBtn").addEventListener("click", async () => {
   $("readBtn").disabled = false; $("stopBtn").classList.add("hide");
   if (!frames.length) { $("status").textContent = "No still minimap found. It has to stay put (not spin or follow the player) and not be covered."; return; }
   const read = E.analyze(frames, $("kind").value);
-  keep({ id: Date.now(), name: label, map: fit.name, frames: frames.length, broadcast: read.broadcast, rounds: read.rounds, uses: read.uses });
+  const id = Date.now();
+  const kept = keep({ id, name: label, map: fit.name, frames: frames.length, broadcast: read.broadcast, rounds: read.rounds, uses: read.uses });
   $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found. ` + (read.broadcast ? "Read as a broadcast: green is defense, red is attack." : "Read as a player's screen: green is their team.") + (skipped ? ` ${skipped} frames had no minimap.` : "");
   view.map = fit.name; show();
+  if (embed && !read.rounds.length) $("status").textContent = "No rounds found in that clip. Start it from a buy phase and include at least one full round.";
+  else if (kept) tellScout(id);
 });
 
 // --- kept in this browser -----------------------------------------------------------------
@@ -212,18 +219,18 @@ const tidy = list => list.map(m => ({ ...m, uses: m.uses.filter(u => u.kind !== 
 function load() { try { return tidy(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { return []; } }
 let matches = load();
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(matches)); }
-  catch { $("status").textContent = "This browser is out of space. Remove an older VOD."; }
+  try { localStorage.setItem(KEY, JSON.stringify(matches)); return true; }
+  catch { $("status").textContent = "This browser is out of space. Remove an older VOD."; return false; }
 }
-function keep(match) { matches.push(match); save(); }
+function keep(match) { matches.push(match); return save(); }
 // One map already read, so the results can be seen without a video.
 $("exampleBtn").onclick = async () => {
-  const res = await fetch("example-corrode.json?v=20261230a");
+  const res = await fetch("example-corrode.json?v=20261230b");
   if (!res.ok) { alert("Couldn't load the example."); return; }
   const m = await res.json();
   matches = matches.filter(x => x.id !== m.id);
   view.map = m.map; view.side = ""; view.off.clear();
-  keep(m);
+  if (keep(m)) tellScout(m.id);
   show(); $("results").scrollIntoView({ behavior: "smooth" });
 };
 

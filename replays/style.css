@@ -560,6 +560,10 @@ body.stacking .toast{bottom:96px}
 .st-panel h2{margin:0 0 12px;font:700 20px var(--display);text-transform:uppercase;letter-spacing:.06em}
 .st-empty{color:var(--muted);font-size:13px;margin:0 0 12px}
 .st-add{width:100%}
+.st-vodbtn{margin-top:8px}
+.st-vodbox{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg,#0f1419)}
+.st-vodbox>div{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line)}
+.st-vodbox iframe{flex:1;width:100%;border:0}
 .st-saved .btn{width:100%;margin-top:8px}
 .st-busy{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:13px}
 .st-busy[hidden]{display:none}
