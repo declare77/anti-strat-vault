@@ -1,9 +1,9 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261229m";
-import * as F from "./find.js?v=20261229m";
-import * as E from "./events.js?v=20261229m";
-import { cluster } from "../js/spots.js?v=20261229m";
+import * as P from "./parse.js?v=20261229n";
+import * as F from "./find.js?v=20261229n";
+import * as E from "./events.js?v=20261229n";
+import { cluster } from "../js/spots.js?v=20261229n";
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -211,6 +211,16 @@ function save() {
   } catch { $("status").textContent = "This browser is out of space. Remove an older VOD."; }
 }
 function keep(match) { matches.push(match); save(); }
+// One map already read, so the results can be seen without a video.
+$("exampleBtn").onclick = async () => {
+  const res = await fetch("example-corrode.json?v=20261229n");
+  if (!res.ok) { alert("Couldn't load the example."); return; }
+  const m = await res.json();
+  matches = matches.filter(x => x.id !== m.id);
+  view.map = m.map; view.side = ""; view.off.clear();
+  keep({ ...m, uses: m.uses.map(u => u.patch ? { ...u, patch: fromText(u.patch) } : u) });
+  show(); $("results").scrollIntoView({ behavior: "smooth" });
+};
 
 // --- usual spots ------------------------------------------------------------------------------
 const view = { map: "", side: "", off: new Set() };
@@ -235,7 +245,7 @@ function collect() {
   const kinds = new Map();
   for (const u of uses) {
     const id = u.kind === "device" ? `device:${u.group}` : u.kind === "wall" && u.curved ? "wall:curved" : u.kind;
-    if (!kinds.has(id)) kinds.set(id, { id, kind: u.kind, group: u.kind === "device" ? groups[u.group] : null, name: u.kind === "device" ? groups[u.group].name || "Ability icon" : id === "wall:curved" ? "Harbor wall" : KIND[u.kind], uses: [] });
+    if (!kinds.has(id)) kinds.set(id, { id, kind: u.kind, group: u.kind === "device" ? groups[u.group] : null, name: u.kind === "device" ? groups[u.group].name || "Ability icon" : id === "wall:curved" ? "Curved wall" : KIND[u.kind], uses: [] });
     kinds.get(id).uses.push(u);
   }
   const spots = [];
