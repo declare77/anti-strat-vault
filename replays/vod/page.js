@@ -1,9 +1,9 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261229k";
-import * as F from "./find.js?v=20261229k";
-import * as E from "./events.js?v=20261229k";
-import { cluster } from "../js/spots.js?v=20261229k";
+import * as P from "./parse.js?v=20261229l";
+import * as F from "./find.js?v=20261229l";
+import * as E from "./events.js?v=20261229l";
+import { cluster } from "../js/spots.js?v=20261229l";
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -160,7 +160,7 @@ $("readBtn").addEventListener("click", async () => {
     missed = 0;
     const flat = F.straighten(px, fit);
     preview(flat);
-    frames.push({ t, spawn: E.atSpawn(flat, fit.name), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot }) });
+    frames.push({ t, spawn: E.atSpawn(flat, models[fit.name]), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot }) });
   };
   try {
     if (source.kind === "shots") {

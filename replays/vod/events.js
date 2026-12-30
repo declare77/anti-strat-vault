@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261229k";
-import { CANON } from "./find.js?v=20261229k";
+import * as P from "./parse.js?v=20261229l";
+import { CANON } from "./find.js?v=20261229l";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {
@@ -15,8 +15,8 @@ const panel = ([u, v]) => [u * 1024 * CANON.s + CANON.ox, v * 1024 * CANON.s + C
 const map = (x, y) => P.toMap(CANON, x, y);
 
 // Is a whole team standing in one spawn? Returns { team, side } or null. "side" is teal's side.
-export function atSpawn(flat, name) {
-  const mass = SPAWNS[name].map(s => P.teamMass(flat, ...panel(s)));
+export function atSpawn(flat, model) {
+  const mass = SPAWNS[model.name].map(s => P.teamMass(flat, ...panel(s), model, CANON));
   let best = null;
   for (let team = 0; team < 2; team++) for (let s = 0; s < 2; s++) {
     const n = mass[s][team];
@@ -62,14 +62,14 @@ function trackIcons(frames) {
   for (const f of frames) for (const i of f.icons || []) {
     const hit = tracks.find(k => f.t - k.t1 <= 12 && Math.hypot(k.x - i.x, k.y - i.y) < 6 && P.alike(k.patch, i.patch) > 0.55);
     if (hit) { hit.t1 = f.t; hit.seen++; hit.patches.push(i.patch); }
-    else tracks.push({ x: i.x, y: i.y, patch: i.patch, patches: [i.patch], t0: f.t, t1: f.t, seen: 1 });
+    else tracks.push({ x: i.x, y: i.y, team: i.team ?? null, patch: i.patch, patches: [i.patch], t0: f.t, t1: f.t, seen: 1 });
   }
   // The crop most like the others is the cleanest one.
   return tracks.filter(k => k.seen >= 3 && k.t1 - k.t0 >= 3).map(k => {
     const some = k.patches.filter((_, i) => i % Math.ceil(k.patches.length / 12) === 0);
     let best = some[0], score = -1e9;
     for (const a of some) { const s = some.reduce((n, b) => n + P.alike(a, b), 0); if (s > score) { score = s; best = a; } }
-    return { x: k.x, y: k.y, t0: k.t0, t1: k.t1, patch: best };
+    return { x: k.x, y: k.y, team: k.team, t0: k.t0, t1: k.t1, patch: best };
   });
 }
 
@@ -90,7 +90,7 @@ export function analyze(frames) {
     uses.push({ kind: "line", team: w.team, at: map(w.x, w.y), pts: [map(w.x - dx, w.y - dy), map(w.x + dx, w.y + dy)], t0: w.t0, t1: w.t1 });
   }
   for (const s of P.trackTrips(frames)) if (!by(s.x, s.y)) uses.push({ kind: "trip", team: s.team, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
-  for (const i of icons) uses.push({ kind: "device", team: null, at: map(i.x, i.y), patch: i.patch, t0: i.t0, t1: i.t1 });
+  for (const i of icons) uses.push({ kind: "device", team: i.team, at: map(i.x, i.y), patch: i.patch, t0: i.t0, t1: i.t1 });
   for (const u of uses) {
     let n = -1;
     while (n + 1 < rounds.length && rounds[n + 1].start <= u.t0 + 1) n++;
