@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>VOD reader (test) · ValoStratbook</title>
-<link rel="stylesheet" href="../style.css?v=20261229l">
+<link rel="stylesheet" href="../style.css?v=20261229m">
 <style>
 html,body{height:auto}
 .vwrap{max-width:1100px;margin:0 auto;padding:24px 18px 60px;width:100%}
@@ -67,6 +67,7 @@ canvas.icon{width:20px;height:20px}
         </div>
         <div class="vrow" style="margin-top:10px">
           <label>Map <select id="map"><option value="">Work it out</option></select></label>
+          <label>VOD <select id="kind"><option value="">Work it out</option><option value="broadcast">Tournament broadcast</option><option value="player">Stream or my recording</option></select></label>
           <button class="btn" id="readBtn">Read it</button>
           <button class="btn ghost hide" id="stopBtn">Stop</button>
           <span id="status" class="muted"></span>
@@ -88,10 +89,10 @@ canvas.icon{width:20px;height:20px}
       <canvas id="board" width="1024" height="1024"></canvas>
       <ul id="spots"></ul>
     </div>
-    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Every VOD you read is kept in this browser and counted together. Sides are from the player's point of view (or teal's on a broadcast). Smokes and ability icons don't show whose they are. Use "name it" once on an icon and it keeps the name.</p>
+    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Every VOD you read is kept in this browser and counted together. On a broadcast, green is defense and red is attack. On a stream or your own recording, sides are from the player's point of view. Smokes don't show a team colour, so on a broadcast they only count under Both sides. Use "name it" once on an icon and it keeps the name.</p>
     <ul id="vods"></ul>
   </div>
 </main>
-<script type="module" src="page.js?v=20261229l"></script>
+<script type="module" src="page.js?v=20261229m"></script>
 </body>
 </html>

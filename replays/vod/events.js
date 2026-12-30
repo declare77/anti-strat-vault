@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261229l";
-import { CANON } from "./find.js?v=20261229l";
+import * as P from "./parse.js?v=20261229m";
+import { CANON } from "./find.js?v=20261229m";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {
@@ -25,6 +25,15 @@ export function atSpawn(flat, model) {
   if (!best) return null;
   const teal = best.team === 0 ? best.s : 1 - best.s;
   return { side: teal === 0 ? "atk" : "def" };
+}
+
+// A broadcast shows both teams at once nearly all the time. A player's own screen only shows the
+// enemies someone can see. It matters because a broadcast colours by side (green defends, red
+// attacks), while a player's screen always makes their own team green.
+export function isBroadcast(frames) {
+  const seen = frames.filter(f => f.players?.length);
+  const both = seen.filter(f => [0, 1].every(t => f.players.filter(p => p.team === t).length >= 3));
+  return seen.length >= 4 && both.length > seen.length * 0.4;
 }
 
 // A new round starts when a team is back in spawn after having been away for a while.
@@ -73,7 +82,11 @@ function trackIcons(frames) {
   });
 }
 
-export function analyze(frames) {
+// kind: "broadcast", "player", or nothing to work it out.
+export function analyze(input, kind) {
+  const broadcast = kind ? kind === "broadcast" : isBroadcast(input);
+  // Green is always the defense on a broadcast, so any other spawn reading there is a mistake.
+  const frames = broadcast ? input.map(f => f.spawn && f.spawn.side !== "def" ? { ...f, spawn: null } : f) : input;
   const rounds = findRounds(frames);
   const icons = trackIcons(frames);
   const by = (x, y) => icons.some(i => Math.hypot(i.x - x, i.y - y) < 9);
@@ -97,7 +110,7 @@ export function analyze(frames) {
     u.round = n;
     u.t = n < 0 ? u.t0 : u.t0 - rounds[n].start;
   }
-  return { rounds, uses: uses.sort((a, b) => a.t0 - b.t0) };
+  return { broadcast, rounds, uses: uses.sort((a, b) => a.t0 - b.t0) };
 }
 
 // Same symbol, same group. named: [{ patch, name }] from earlier; returns [{ patch, name }] and sets u.group.

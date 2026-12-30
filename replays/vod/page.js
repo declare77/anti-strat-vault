@@ -1,9 +1,9 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261229l";
-import * as F from "./find.js?v=20261229l";
-import * as E from "./events.js?v=20261229l";
-import { cluster } from "../js/spots.js?v=20261229l";
+import * as P from "./parse.js?v=20261229m";
+import * as F from "./find.js?v=20261229m";
+import * as E from "./events.js?v=20261229m";
+import { cluster } from "../js/spots.js?v=20261229m";
 
 const $ = id => document.getElementById(id);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -189,9 +189,9 @@ $("readBtn").addEventListener("click", async () => {
   }
   $("readBtn").disabled = false; $("stopBtn").classList.add("hide");
   if (!frames.length) { $("status").textContent = "No still minimap found. It has to stay put (not spin or follow the player) and not be covered."; return; }
-  const read = E.analyze(frames);
-  keep({ id: Date.now(), name: label, map: fit.name, frames: frames.length, rounds: read.rounds, uses: read.uses });
-  $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found.` + (skipped ? ` ${skipped} frames had no minimap.` : "");
+  const read = E.analyze(frames, $("kind").value);
+  keep({ id: Date.now(), name: label, map: fit.name, frames: frames.length, broadcast: read.broadcast, rounds: read.rounds, uses: read.uses });
+  $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found. ` + (read.broadcast ? "Read as a broadcast: green is defense, red is attack." : "Read as a player's screen: green is their team.") + (skipped ? ` ${skipped} frames had no minimap.` : "");
   view.map = fit.name; show();
 });
 
@@ -221,11 +221,12 @@ function collect() {
   const list = matches.filter(m => m.map === view.map), uses = [], flip = s => s === "atk" ? "def" : "atk";
   let rounds = 0;
   for (const m of list) {
-    rounds += view.side ? m.rounds.filter(r => r.side === view.side).length : m.rounds.length;
+    rounds += view.side && !m.broadcast ? m.rounds.filter(r => r.side === view.side).length : m.rounds.length;
     for (const u of m.uses) {
       const r = m.rounds[u.round];
-      // Red belongs to the other side. Smokes and icons don't say whose, so they go with the round.
-      const side = r ? (u.team === 1 ? flip(r.side) : r.side) : null;
+      // A broadcast's colour is the side. On a player's screen red is the side opposite theirs, and
+      // things with no colour go with the round.
+      const side = m.broadcast ? (u.team == null ? null : u.team === 1 ? "atk" : "def") : r ? (u.team === 1 ? flip(r.side) : r.side) : null;
       if (view.side && side !== view.side) continue;
       uses.push({ ...u, x: u.at[0], y: u.at[1], at: u.t0, key: r ? `${m.id}:${u.round}` : `${m.id}:${u.t0}` });
     }
