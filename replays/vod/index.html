@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>VOD reader (test) · ValoStratbook</title>
-<link rel="stylesheet" href="../style.css?v=20261231d">
+<link rel="stylesheet" href="../style.css?v=20261231e">
 <style>
 html,body{height:auto}
 .vwrap{max-width:1100px;margin:0 auto;padding:24px 18px 60px;width:100%}
@@ -71,6 +71,7 @@ canvas.icon{width:28px;height:28px}
         <div class="vrow" style="margin-top:10px">
           <label>Map <select id="map"><option value="">Work it out</option></select></label>
           <label>VOD <select id="kind"><option value="">Work it out</option><option value="broadcast">Tournament broadcast</option><option value="player">Stream or my recording</option></select></label>
+          <label id="coresRow" class="hide" title="Reads several parts of the video at once. Faster, but your PC will be busier."><input type="checkbox" id="cores"> Use more CPU cores</label>
           <button class="btn" id="readBtn">Read it</button>
           <button class="btn ghost hide" id="stopBtn">Stop</button>
           <span id="status" class="muted"></span>
@@ -100,6 +101,6 @@ canvas.icon{width:28px;height:28px}
     <ul id="vods"></ul>
   </div>
 </main>
-<script type="module" src="page.js?v=20261231d"></script>
+<script type="module" src="page.js?v=20261231e"></script>
 </body>
 </html>

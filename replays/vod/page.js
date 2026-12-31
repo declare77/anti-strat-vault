@@ -1,11 +1,12 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261231d";
-import * as F from "./find.js?v=20261231d";
-import * as E from "./events.js?v=20261231d";
-import * as ICONS from "./icons.js?v=20261231d";
-import * as COMPS from "./comps.js?v=20261231d";
-import { cluster } from "../js/spots.js?v=20261231d";
+import * as P from "./parse.js?v=20261231e";
+import * as F from "./find.js?v=20261231e";
+import * as E from "./events.js?v=20261231e";
+import * as ICONS from "./icons.js?v=20261231e";
+import * as COMPS from "./comps.js?v=20261231e";
+import { makeReader } from "./reader.js?v=20261231e";
+import { cluster } from "../js/spots.js?v=20261231e";
 
 const $ = id => document.getElementById(id);
 // Opened from Scout: no results of its own, just hand back what was read.
@@ -43,6 +44,7 @@ function useSource(kind, element, w, h) {
   $("setup").classList.remove("hide");
   $("seekRow").classList.toggle("hide", kind === "tab");
   $("rangeRow").classList.toggle("hide", kind !== "file");
+  $("coresRow").classList.toggle("hide", kind !== "file" || LANES < 2);
   $("status").textContent = "";
   $("crop").getContext("2d").clearRect(0, 0, P.W, P.H);
   draw();
@@ -66,10 +68,10 @@ function draw() {
   c.addEventListener("wheel", e => { e.preventDefault(); box.w *= e.deltaY < 0 ? 1.01 : 0.99; draw(); }, { passive: false });
 }
 
-const seekTo = t => new Promise(done => {
-  let finished = false;
-  const end = () => { if (finished) return; finished = true; video.removeEventListener("seeked", end); done(); };
-  video.addEventListener("seeked", end); video.currentTime = t; setTimeout(end, 5000);
+const seekTo = (t, v = video) => new Promise(done => {
+  let finished = false, timer = 0;
+  const end = () => { if (finished) return; finished = true; clearTimeout(timer); v.removeEventListener("seeked", end); done(); };
+  v.addEventListener("seeked", end); v.currentTime = t; timer = setTimeout(end, 15000);
 });
 
 $("videoFile").addEventListener("change", async e => {
@@ -131,36 +133,29 @@ async function model(name) {
 
 const work = document.createElement("canvas"); work.width = F.RW; work.height = F.RH;
 const workG = work.getContext("2d", { willReadFrequently: true });
-function pixels() {
+function pixels(from = source.el) {
   workG.fillStyle = "#000"; workG.fillRect(0, 0, F.RW, F.RH);
   // A screenshot of only the minimap goes where a broadcast would have it.
-  if (panelOnly()) workG.drawImage(source.el, 20, 30, P.W, P.H);
-  else workG.drawImage(source.el, box.x, box.y, box.w, boxH(), 0, 0, F.RW, F.RH);
+  if (panelOnly()) workG.drawImage(from, 20, 30, P.W, P.H);
+  else workG.drawImage(from, box.x, box.y, box.w, boxH(), 0, 0, F.RW, F.RH);
   return workG.getImageData(0, 0, F.RW, F.RH).data;
 }
-// The broadcast's team lists, down both sides of a full 1920x1080 picture.
+// Pieces of a broadcast's picture, given where they sit on a full 1920x1080 one.
 const full = document.createElement("canvas"); full.width = 1920; full.height = 1080;
 const fullG = full.getContext("2d", { willReadFrequently: true });
-function hud() {
+function regions(from, rects) {
   const scale = box.w / F.RW;
-  fullG.fillStyle = "#000"; fullG.fillRect(0, 0, 1920, 1080);
-  fullG.drawImage(source.el, box.x, box.y, 1920 * scale, 1080 * scale, 0, 0, 1920, 1080);
-  return COMPS.readHud(COMPS.STRIPS.map(s => fullG.getImageData(s.x, s.y, s.w, s.h).data));
-}
-function pips() {
-  const scale = box.w / F.RW;
-  return COMPS.readPips(COMPS.PIPS.map(s => {
-    fullG.drawImage(source.el, box.x + s.x * scale, box.y + s.y * scale, s.w * scale, s.h * scale, s.x, s.y, s.w, s.h);
+  return rects.map(s => {
+    fullG.fillStyle = "#000"; fullG.fillRect(s.x, s.y, s.w, s.h);
+    fullG.drawImage(from, box.x + s.x * scale, box.y + s.y * scale, s.w * scale, s.h * scale, s.x, s.y, s.w, s.h);
     return fullG.getImageData(s.x, s.y, s.w, s.h).data;
-  }));
+  });
 }
-// The two score numbers. Only those corners of the picture are drawn: this runs on every frame.
-function score() {
-  const scale = box.w / F.RW;
-  return COMPS.scoreBits(COMPS.SCORES.map(s => {
-    fullG.drawImage(source.el, box.x + s.x * scale, box.y + s.y * scale, s.w * scale, s.h * scale, s.x, s.y, s.w, s.h);
-    return fullG.getImageData(s.x, s.y, s.w, s.h).data;
-  }));
+// Everything read off one frame: the game's corner, the team lists down both sides (only now and
+// then), the ability charges on them and the two score numbers.
+function grab(from, wantHud) {
+  const panel = panelOnly();
+  return { px: pixels(from), hud: !panel && wantHud ? regions(from, COMPS.STRIPS) : null, pips: panel ? null : regions(from, COMPS.PIPS), score: panel ? null : regions(from, COMPS.SCORES) };
 }
 function preview(flat) { $("crop").getContext("2d").putImageData(new ImageData(flat, P.W, P.H), 0, 0); }
 
@@ -173,8 +168,72 @@ async function locate(px, last) {
 }
 
 let loading = null;
-const weights = name => fetch(`icons/${name}.bin?v=20261231d`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+const weights = name => fetch(`icons/${name}.bin?v=20261231e`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
 const iconModel = () => loading ||= Promise.all([weights("model").then(ICONS.setModel), weights("faces").then(ICONS.setFaces), weights("hud").then(COMPS.setHud)]).catch(e => { loading = null; throw e; });
+
+// --- more cores ---------------------------------------------------------------------------
+// The video is cut into pieces, each with its own copy of the player and its own worker.
+const LANES = Math.min(6, (navigator.hardwareConcurrency || 2) - 2);
+const CORES = "vsb-vod-cores";
+try { $("cores").checked = localStorage.getItem(CORES) === "1"; } catch { /* storage blocked */ }
+$("cores").onchange = () => { try { localStorage.setItem(CORES, $("cores").checked ? "1" : "0"); } catch { /* storage blocked */ } };
+
+const ask = (worker, message, give) => new Promise((ok, no) => {
+  worker.onmessage = ({ data }) => data.error ? no(new Error(data.error)) : ok(data);
+  worker.onerror = e => no(new Error(e.message || "a worker stopped"));
+  worker.postMessage(message, give || []);
+});
+const copyOfVideo = () => new Promise((ok, no) => {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  v.onloadeddata = () => ok(v); v.onerror = () => no(new Error("couldn't open a second copy of the video"));
+  v.src = video.src;
+});
+async function readOnCores(times, status) {
+  // Find the minimap once, so every piece reads the same map.
+  let fit = null;
+  for (let i = 0; i < times.length && !fit && !stop; i += 15) {
+    $("status").textContent = "Looking for the minimap";
+    await seekTo(times[i]); fit = await locate(pixels(video));
+  }
+  const frames = [], lists = [];
+  if (!fit) return { frames, lists, fit, skipped: times.length };
+  const c = document.createElement("canvas"); c.width = c.height = 1024;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(await picture(fit.name), 0, 0, 1024, 1024);
+  const art = g.getImageData(0, 0, 1024, 1024).data;
+  const count = Math.max(1, Math.min(LANES, Math.ceil(times.length / 20)));
+  const each = Math.ceil(times.length / count);
+  const workers = [], copies = [];
+  let done = 0, skipped = 0, failed = null;
+  const lane = async n => {
+    const player = n ? await copyOfVideo() : video;
+    if (n) copies.push(player);
+    const worker = new Worker("worker.js?v=20261231e", { type: "module" });
+    workers.push(worker);
+    await ask(worker, { map: fit.name, picture: art, fit });
+    let kept = 0;
+    for (const t of times.slice(n * each, (n + 1) * each)) {
+      if (stop) break;
+      await seekTo(t, player);
+      const raw = grab(player, kept % 10 === 0);
+      const out = await ask(worker, { raw, t, preview: !n }, [raw.px.buffer]);
+      if (out.frame) { kept++; frames.push(out.frame); if (out.frame.hud) lists.push(out.frame.hud); } else skipped++;
+      if (out.flat) { preview(out.flat); draw(); }
+      status(++done);
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: count }, (_, n) => lane(n).catch(err => { failed ||= err; stop = true; })));
+  } finally {
+    for (const w of workers) w.terminate();
+    for (const v of copies) { v.removeAttribute("src"); v.load(); }
+  }
+  // A piece missing from the middle would skew the spots, so nothing is kept.
+  if (failed) throw new Error(failed.message + ". Try it with more cores turned off.");
+  frames.sort((a, b) => a.t - b.t);
+  return { frames, lists, fit, skipped };
+}
 
 $("stopBtn").onclick = () => stop = true;
 $("readBtn").addEventListener("click", async () => {
@@ -182,38 +241,31 @@ $("readBtn").addEventListener("click", async () => {
   stop = false;
   try { await iconModel(); } catch { $("status").textContent = "Couldn't load the icon reader. Try again."; return; }
   $("readBtn").disabled = true; $("stopBtn").classList.remove("hide");
-  const frames = [], lists = [];
-  let fit = null, missed = 0, wait = 0, skipped = 0;
+  let frames = [], lists = [], fit = null, skipped = 0, broke = false;
+  const reader = makeReader(models, locate);
   const take = async t => {
-    const px = pixels();
-    if (!fit) {
-      // A menu or agent select has no minimap: try again a little later, not every frame.
-      if (wait-- > 0) { skipped++; return; }
-      fit = await locate(px);
-      if (!fit) { wait = source.kind === "shots" ? 0 : 15; skipped++; return; }
-    } else if (F.checkFit(px, models, fit) < 0.5) {
-      // Gone for a few frames: it may have flipped at the side swap.
-      const again = ++missed % 20 === 3 ? await locate(px, fit) : null;
-      if (!again) { skipped++; return; }
-      fit = again;
-    }
-    missed = 0;
-    const flat = F.straighten(px, fit);
-    preview(flat);
-    const list = !panelOnly() && (frames.length % 10 === 0 || source.kind === "shots") ? hud() : null;
-    if (list) lists.push(list);
-    frames.push({ t, hud: list, pips: panelOnly() ? null : pips(), score: panelOnly() ? null : score(), spawn: E.atSpawn(flat, models[fit.name]), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot }) });
+    const out = await reader.read(grab(source.el, frames.length % 10 === 0 || source.kind === "shots"), t, source.kind !== "shots");
+    if (!out) { skipped++; return; }
+    preview(out.flat); fit = reader.fit;
+    if (out.frame.hud) lists.push(out.frame.hud);
+    frames.push(out.frame);
   };
   try {
     if (source.kind === "shots") {
       for (const [i, s] of shots.entries()) { if (stop) break; source.el = s; await take(i); $("status").textContent = `Read ${i + 1} of ${shots.length}`; await sleep(0); }
     } else if (source.kind === "file") {
       const from = seconds($("from").value), to = Math.min(seconds($("to").value), video.duration);
+      const times = [];
+      for (let t = from; t <= to; t += 1) times.push(t);
       const began = performance.now();
-      for (let t = from; t <= to && !stop; t += 1) {
-        await seekTo(t); await take(t); draw();
-        const left = (performance.now() - began) / (t - from + 1) * (to - t) / 60000;
-        $("status").textContent = `Reading ${clock(t)} of ${clock(to)}` + (t - from > 30 ? `, about ${Math.max(1, Math.round(left))} min left` : "");
+      const status = n => {
+        const left = (performance.now() - began) / n * (times.length - n) / 60000;
+        $("status").textContent = `Read ${clock(n)} of ${clock(times.length)}` + (n > 30 ? `, about ${Math.max(1, Math.round(left))} min left` : "");
+      };
+      if ($("cores").checked && LANES > 1) ({ frames, lists, fit, skipped } = await readOnCores(times, status));
+      else for (const [i, t] of times.entries()) {
+        if (stop) break;
+        await seekTo(t); await take(t); draw(); status(i + 1);
         await sleep(0);
       }
     } else {
@@ -227,9 +279,10 @@ $("readBtn").addEventListener("click", async () => {
       }
     }
   } catch (err) {
-    console.error(err); $("status").textContent = "Something broke while reading: " + err.message;
+    console.error(err); broke = true; frames = []; $("status").textContent = "Something broke while reading: " + err.message;
   }
   $("readBtn").disabled = false; $("stopBtn").classList.add("hide");
+  if (broke) return;
   if (!frames.length) { $("status").textContent = "No still minimap found. It has to stay put (not spin or follow the player) and not be covered."; return; }
   const read = E.analyze(frames, $("kind").value, [...$("agents").querySelectorAll(":checked")].map(c => c.value), COMPS.hudComps(lists));
   const id = Date.now();
@@ -253,7 +306,7 @@ function save() {
 function keep(match) { matches.push(match); return save(); }
 // Two maps already read, so the results can be seen without a video.
 $("exampleBtn").onclick = async () => {
-  const res = await fetch("example-corrode.json?v=20261231d");
+  const res = await fetch("example-corrode.json?v=20261231e");
   if (!res.ok) { alert("Couldn't load the example."); return; }
   const list = [].concat(await res.json());
   matches = matches.filter(x => !list.some(m => m.id === x.id));

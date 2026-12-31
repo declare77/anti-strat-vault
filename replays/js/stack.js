@@ -1,11 +1,11 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261231d";
-import { findMap, agentIcons } from "./assets.js?v=20261231d";
-import { gzip, gunzip } from "./library.js?v=20261231d";
-import { CATALOG, summarize, iconOf } from "./spots.js?v=20261231d";
-import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261231d";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261231e";
+import { findMap, agentIcons } from "./assets.js?v=20261231e";
+import { gzip, gunzip } from "./library.js?v=20261231e";
+import { CATALOG, summarize, iconOf } from "./spots.js?v=20261231e";
+import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261231e";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -66,7 +66,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     if (renewing) return;
     renewing = true;
     try {
-      const res = await fetch("vod/example-corrode.json?v=20261231d");
+      const res = await fetch("vod/example-corrode.json?v=20261231e");
       if (!res.ok) return;
       const fresh = new Map([].concat(await res.json()).map(r => [r.id, r]));
       localStorage.setItem(VOD_KEY, JSON.stringify(JSON.parse(localStorage.getItem(VOD_KEY) || "[]").map(r => fresh.get(r.id) || r)));
@@ -93,7 +93,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     x.onclick = closeReader;
     bar.append(title, x);
     const f = document.createElement("iframe");
-    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261231d";
+    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261231e";
     box.append(bar, f);
     document.body.appendChild(box);
   }
