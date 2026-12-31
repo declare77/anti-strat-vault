@@ -1,5 +1,5 @@
-import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261230a";
-import { ARENA } from "./sample.js?v=20261230a";
+import { stateAt, trail, isDead, cloveRevive, CLOVE_ULT_S, isClove, revivedSince, spikeAt, eventsIn, roleColor, placedAt, placedStyle, placedHealth, placedAbility, placedArt, placedPos, wallGroup, wallRuns, WALL_GAP, trapPair, cypherName, orbsOff } from "./replay.js?v=20261231b";
+import { ARENA } from "./sample.js?v=20261231b";
 
 export function makeRenderer(canvas) {
   const ctx = canvas.getContext("2d");
@@ -257,6 +257,17 @@ export function makeRenderer(canvas) {
         const k = st.grow ? Math.min(1, Math.max(0, age / st.grow)) : 1;
         if (k > 0.5) sight.circles.push([x, y, unit(p.x, p.y, st.r) * (st.grow ? 0.6 + 0.4 * k : 1)]);
       }
+      if (st.kind === "none") continue;
+      if (st.kind === "wave") { // one piece of Harbor's ult, across the way it is being pushed
+        if (pass !== 0) continue;
+        const a = (pos.yaw + 90) * Math.PI / 180, h = st.r * G, dx = Math.cos(a) * h, dy = Math.sin(a) * h;
+        const ends = [...px(pos.x - dx, pos.y - dy), ...px(pos.x + dx, pos.y + dy)];
+        ctx.lineCap = "round";
+        for (const [w, c] of [[Math.max(unit(p.x, p.y, 220), 0.016 * S), "#2fa8ff55"], [Math.max(unit(p.x, p.y, 80), 0.007 * S), "#6fcbffee"]]) {
+          ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(ends[0], ends[1]); ctx.lineTo(ends[2], ends[3]); ctx.stroke();
+        }
+        continue;
+      }
       if (pass === 0 && pos.moving) {
         // Moving pawns (drones, Wingman, Prowler): the last 3 s of their path as a faint trail.
         ctx.strokeStyle = col + "66"; ctx.lineWidth = 0.003 * S; ctx.setLineDash([0.004 * S, 0.004 * S]); ctx.beginPath();
@@ -301,14 +312,15 @@ export function makeRenderer(canvas) {
         // Viper's Toxic Screen: a straight green line. Drawn through the points the replay
         // records it was laid along; without them, 60 m from where it was cast, the way she faced.
         // Where it went through a teleporter it is cut there and picks up again at the exit.
-        let lines = wallRuns(p.pts, time, WALL_GAP * G).map(r => r.map(q => px(q[1], q[2])));
+        let lines = wallRuns(p.pts, time, (st.gap || WALL_GAP) * G).map(r => r.map(q => px(q[1], q[2])));
         if (!lines.length && p.yaw != null) {
           const a = p.yaw * Math.PI / 180, L = Math.min(1, age / 1.2) * st.r * G;
           lines = [[[x, y], px(p.x + Math.cos(a) * L, p.y + Math.sin(a) * L)]];
         }
         for (const line of lines) for (let i = 1; i < line.length; i++) sight.walls.push([...line[i - 1], ...line[i], Math.max(unit(p.x, p.y, 60), 0.003 * S)]);
         ctx.lineCap = "round"; ctx.lineJoin = "round";
-        for (const [w, c] of [[Math.max(unit(p.x, p.y, 120), 0.009 * S), "#36d16a55"], [Math.max(unit(p.x, p.y, 45), 0.0045 * S), "#4fe885ee"]]) {
+        const [glow, core] = st.water ? ["#2fa8ff55", "#6fcbffee"] : ["#36d16a55", "#4fe885ee"];
+        for (const [w, c] of [[Math.max(unit(p.x, p.y, 120), 0.009 * S), glow], [Math.max(unit(p.x, p.y, 45), 0.0045 * S), core]]) {
           ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
           for (const line of lines) {
             ctx.moveTo(...line[0]);

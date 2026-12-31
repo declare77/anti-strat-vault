@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>VOD reader (beta) · ValoStratbook</title>
+<link rel="stylesheet" href="../style.css?v=20261231b">
+<style>
+html,body{height:auto}
+.vwrap{max-width:1100px;margin:0 auto;padding:24px 18px 60px;width:100%}
+.vwrap h1{font-size:24px;margin:0 0 6px;letter-spacing:-.01em}
+.muted{color:var(--muted)}
+.vcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+.vrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vrow label:not(.btn){display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px}
+input[type=text],input[type=number],select{background:var(--raise);border:1px solid var(--line2);color:var(--text);border-radius:7px;padding:6px 8px}
+input[type=text]{width:90px}
+input[type=range]{flex:1;min-width:200px;accent-color:var(--accent)}
+.hide{display:none!important}
+html.embed header.top,html.embed #results,html.embed .vwrap h1{display:none}
+html.embed .vwrap{padding-top:6px}
+#frame{width:auto;max-width:100%;max-height:560px;height:auto;margin:0 auto;display:block;border-radius:8px;background:#000;cursor:crosshair;touch-action:none}
+#crop{width:240px;height:220px;border-radius:8px;background:#000;border:1px solid var(--line2)}
+.vcols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media (max-width:820px){.vcols{grid-template-columns:1fr}}
+#board{width:100%;height:auto;display:block;background:#0c131a;border-radius:8px}
+#spots{max-height:520px;overflow:auto;margin:0;padding:0;list-style:none}
+#spots li{padding:7px 8px;border-radius:7px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:13px}
+#spots li:hover{background:#ffffff0a}
+#spots li b{font-variant-numeric:tabular-nums;font-weight:600;min-width:56px}
+#vods{margin:10px 0 0;padding:0;list-style:none;font-size:13px}
+#vods li{display:flex;gap:10px;padding:3px 0;color:var(--muted)}
+.link{background:none;border:0;color:var(--accent);cursor:pointer;font:inherit;padding:0}
+canvas.icon{width:28px;height:28px}
+#side .on{border-color:var(--accent);color:var(--text)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><i class="mark"></i>VALO<span>STRATBOOK</span></div>
+  <div class="matchinfo">VOD reader, beta</div>
+</header>
+<main class="vwrap">
+  <h1>Read utility off a VOD</h1>
+  <p class="muted">For VCT broadcasts, stream VODs and your own recordings. The minimap has to stay put (not spinning or following the player) and not be covered by a camera. It runs in your browser and nothing is uploaded. This is a beta, so check what it finds against the video.</p>
+
+  <div class="vcard">
+    <div class="vrow">
+      <label class="btn">Choose a video file<input type="file" id="videoFile" accept="video/*" hidden></label>
+      <button class="btn ghost" id="shareBtn">Share a tab that's playing a VOD</button>
+      <label class="btn ghost">Screenshots<input type="file" id="shots" accept="image/*" multiple hidden></label>
+    </div>
+    <p style="margin:10px 0 0"><button class="btn ghost" id="exampleBtn">See an example: two pro maps on Corrode</button></p>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">A YouTube link can't be read directly. Play it in another tab, make it full screen, then share that tab.</p>
+  </div>
+
+  <div class="vcard hide" id="setup">
+    <p style="margin:0 0 10px">The minimap should be inside the red box. It usually already is; drag the box if your video doesn't fill the picture.</p>
+    <canvas id="frame"></canvas>
+    <div class="vrow" style="margin-top:12px">
+      <canvas id="crop" width="480" height="440" aria-label="The minimap as the reader sees it"></canvas>
+      <div style="flex:1;min-width:240px">
+        <div class="vrow hide" id="seekRow"><input type="range" id="seek" min="0" step="0.5" value="0"><span id="seekAt" class="muted">0:00</span></div>
+        <div class="vrow hide" id="rangeRow" style="margin-top:10px">
+          <label>From <input type="text" id="from" value="0:00"></label>
+          <label>To <input type="text" id="to" value="1:40"></label>
+          <button class="btn ghost" id="fromHere">Start here</button>
+          <button class="btn ghost" id="toHere">End here</button>
+        </div>
+        <div class="vrow" style="margin-top:10px">
+          <label>Map <select id="map"><option value="">Work it out</option></select></label>
+          <label>VOD <select id="kind"><option value="">Work it out</option><option value="broadcast">Tournament broadcast</option><option value="player">Stream or my recording</option></select></label>
+          <button class="btn" id="readBtn">Read it</button>
+          <button class="btn ghost hide" id="stopBtn">Stop</button>
+          <span id="status" class="muted"></span>
+        </div>
+        <details style="margin-top:10px">
+          <summary>Agents in this game (worked out from the video. Tick them only if it gets them wrong)</summary>
+          <div class="vrow" id="agents" style="margin-top:8px"></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="vcard hide" id="results">
+    <div class="vrow">
+      <b>Usual spots</b>
+      <label>Map <select id="spotMap"></select></label>
+      <span class="vrow" id="side"><button class="btn ghost" data-side="">Both sides</button><button class="btn ghost" data-side="atk">Attack</button><button class="btn ghost" data-side="def">Defense</button></span>
+      <span class="muted" id="summary"></span><span style="flex:1"></span>
+      <button class="btn ghost" id="exportBtn">Download JSON</button>
+    </div>
+    <div class="vrow" id="kinds" style="margin-top:12px"></div>
+    <div class="vcols" style="margin-top:12px">
+      <canvas id="board" width="1024" height="1024"></canvas>
+      <ul id="spots"></ul>
+    </div>
+    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Every VOD you read is kept in this browser and counted together. On a broadcast, green is defense and red is attack. On a stream or your own recording, sides are from the player's point of view. Smokes don't show a team colour, so on a broadcast they only count under Both sides. Ability icons are named by a small model and it can get one wrong.</p>
+    <ul id="vods"></ul>
+  </div>
+</main>
+<script type="module" src="page.js?v=20261231b"></script>
+</body>
+</html>

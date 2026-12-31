@@ -1,10 +1,10 @@
-import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261230a";
-import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261230a";
-import { makeRenderer } from "./render.js?v=20261230a";
-import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261230a";
-import { sniffVrf, parseVrf } from "./vrf.js?v=20261230a";
-import * as Lib from "./library.js?v=20261230a";
-import { makeStack } from "./stack.js?v=20261230a";
+import { normalize, eventsIn, isDead, stateAt, trail, score, roleOf, kdAt, roundClock, ultAt, weaponAt, creditsAt, assistsAt, armorAt, roundAt, playerMarks, sideSwaps, buyEnd, isOvertime, matchState, matchWinner, abilitySlots, abilitiesAt, placedAt, placedStyle, placedAbility, placedPos, wallRuns, WALL_GAP, trapPair, cypherName, killSource } from "./replay.js?v=20261231b";
+import { ULT_COST, GUNS, OT_CREDITS } from "./agents-data.js?v=20261231b";
+import { makeRenderer } from "./render.js?v=20261231b";
+import { findMap, agentIcons, agentDisplayNames, weaponInfo, squash, spikeIcon } from "./assets.js?v=20261231b";
+import { sniffVrf, parseVrf } from "./vrf.js?v=20261231b";
+import * as Lib from "./library.js?v=20261231b";
+import { makeStack } from "./stack.js?v=20261231b";
 
 const $ = id => document.getElementById(id);
 const canvas = $("map"), renderer = makeRenderer(canvas);
@@ -727,14 +727,21 @@ function momentSnapshot() {
     if (!ab.agent || st.kind === "pulse" || st.kind === "burst") continue;
     const pos = placedPos(o, t);
     if (st.kind === "viperwall") {
-      const runs = wallRuns(o.pts, t, WALL_GAP);
-      if (runs.length) for (const run of runs) { if (run.length > 1) addLine(UV(run[0][1], run[0][2]), UV(run[run.length - 1][1], run[run.length - 1][2])); }
+      const runs = wallRuns(o.pts, t, st.gap || WALL_GAP);
+      // A curved wall goes on as a few short straight pieces so the bend is kept.
+      if (runs.length) for (const run of runs) { const step = st.water ? 4 : run.length; for (let i = 0; i < run.length - 1; i += step) { const b = run[Math.min(i + step, run.length - 1)]; addLine(UV(run[i][1], run[i][2]), UV(b[1], b[2])); } }
       else if (o.yaw != null) { const a = o.yaw * Math.PI / 180, L = Math.min(1, (t - o.t0) / 1.2) * st.r; addLine(UV(o.x, o.y), UV(o.x + Math.cos(a) * L, o.y + Math.sin(a) * L)); }
     } else if (st.kind === "wall" && o.yaw != null) {
       const a = (o.yaw + 90) * Math.PI / 180, h = st.r;
       addLine(UV(o.x - Math.cos(a) * h, o.y - Math.sin(a) * h), UV(o.x + Math.cos(a) * h, o.y + Math.sin(a) * h));
     }
     if (st.kind === "viperwall") continue; // Viper's wall goes on the strat as its line only, no icon
+    if (st.kind === "none") continue;
+    if (st.kind === "wave") {
+      const a = (pos.yaw + 90) * Math.PI / 180, h = st.r;
+      addLine(UV(pos.x - Math.cos(a) * h, pos.y - Math.sin(a) * h), UV(pos.x + Math.cos(a) * h, pos.y + Math.sin(a) * h));
+      continue;
+    }
     const pair = trapPair(R, o);
     if (pair) { // Cypher's Trapwire: one line between its anchors and one Trapwire icon in the middle
       if (!pair.lead) continue;

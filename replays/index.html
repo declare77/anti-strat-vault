@@ -8,8 +8,8 @@
   // This page lives inside the Vault. Opened on its own, it sends you to the Vault's replay page.
   if (window.parent === window && !/[?&]standalone\b/.test(location.search)) location.replace("../#replays");
 </script>
-<script src="brand.js?v=20261230a"></script>
-<link rel="stylesheet" href="style.css?v=20261230a">
+<script src="brand.js?v=20261231b"></script>
+<link rel="stylesheet" href="style.css?v=20261231b">
 </head>
 <body class="empty">
 <header class="top">
@@ -160,6 +160,7 @@
     <h2>Scout</h2>
     <p class="st-empty" id="stEmpty">Add two or more replays from the same map. Scrims, Premier or your own matches.</p>
     <label class="btn st-add">Add replays<input type="file" id="stFiles" accept=".vrf,.json" multiple hidden></label>
+    <button type="button" class="btn ghost st-add st-vodbtn" id="stVodBtn">Add a VOD (beta)</button>
     <div class="st-saved" id="stSaved" hidden></div>
     <p class="st-busy" id="stBusy" hidden><i class="spin" aria-hidden="true"></i><span></span></p>
     <div id="stBody" hidden>
@@ -215,6 +216,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script type="module" src="js/main.js?v=20261230a"></script>
+<script type="module" src="js/main.js?v=20261231b"></script>
 </body>
 </html>
