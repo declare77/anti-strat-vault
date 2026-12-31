@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261231b";
-import { CANON } from "./find.js?v=20261231b";
+import * as P from "./parse.js?v=20261231d";
+import { CANON } from "./find.js?v=20261231d";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {
@@ -124,10 +124,80 @@ function trackIcons(frames, agents) {
     const sure = sum / k.seen;
     // Most looks have to agree, and be fairly sure of it.
     if (!(k.seen >= 3 && k.t1 - k.t0 >= 2 && sure >= 0.6) && !(k.seen === 2 && sure >= 0.85 && agents.length)) continue;
-    // Omen's marker is only his smoke on the way: the smoke itself is already counted.
-    if (name === "Omen Dark Cover") continue;
     out.push({ x: k.x, y: k.y, team: k.team, name, sure, t0: k.t0, t1: k.t1 });
   }
+  return out;
+}
+
+// Which of an agent's three slots on the team lists is the smoke, and what it is called.
+const CAST = { Astra: [2, "Nebula"], Brimstone: [2, "Sky Smoke"], Clove: [2, "Ruse"], Harbor: [2, "Cove"], Miks: [2, "Waveform"], Omen: [2, "Dark Cover"], Viper: [1, "Poison Cloud"] };
+
+// Every smoke charge seen going out on the team lists: who, which colour, and when.
+export function smokeCasts(frames) {
+  const read = frames.filter(f => f.pips), casts = [];
+  const lists = frames.filter(f => f.hud);
+  if (!read.length || !lists.length) return casts;
+  for (let side = 0; side < 2; side++) for (let row = 0; row < 5; row++) {
+    // Who is on this card: the nearest team list that could be read there.
+    const named = lists.filter(f => f.hud[side][row]);
+    let at = 0;
+    for (let i = 2; i < read.length - 1; i++) {
+      const t = read[i].t;
+      while (at + 1 < named.length && Math.abs(named[at + 1].t - t) <= Math.abs(named[at].t - t)) at++;
+      const agent = named[at] && Math.abs(named[at].t - t) <= 60 ? named[at].hud[side][row] : null, slot = CAST[agent]?.[0];
+      if (slot == null) continue;
+      const four = [read[i - 2], read[i - 1], read[i], read[i + 1]];
+      if (four[3].t - four[0].t > 8) continue;
+      const [a, b, c, d] = four.map(f => f.pips[side][row].n[slot]);
+      // A step down that holds. Two charges a second apart are two steps, one after the other.
+      if (a < b || b <= c || d > c) continue;
+      // Clove smokes while dead too; anyone else going grey is not a cast.
+      if (agent !== "Clove" && four.slice(0, 3).some(f => f.pips[side][row].c == null)) continue;
+      const colours = four[1].pips[side].map(p => p.c).filter(x => x != null);
+      if (!colours.length) continue;
+      casts.push({ t, agent, team: colours.filter(x => x === 1).length * 2 > colours.length ? 1 : 0, left: b - c });
+    }
+  }
+  return casts.sort((a, b) => a.t - b.t);
+}
+
+// The domes look alike to the eye, but the disc is very faintly green or red: 0, 1 or can't say.
+export const tintOf = s => { const w = s.seen ? s.warm / s.seen : 0; return w <= -4 ? 0 : w >= 1 ? 1 : null; };
+
+// The one agent in this colour who could have made a dome at this moment, going by the team lists.
+export function smokerOf(frames, colour, t) {
+  // The cards are covered in the buy phase, so a moment later counts before a moment earlier.
+  const near = frames.filter(f => f.pips && Math.abs(f.t - t) <= 45).sort((a, b) => Math.abs(a.t - t - 5) - Math.abs(b.t - t - 5));
+  for (const f of near) for (let side = 0; side < 2; side++) {
+    const colours = f.pips[side].map(p => p.c).filter(x => x != null);
+    if (colours.filter(x => x === colour).length < 3) continue;
+    const lists = frames.filter(g => g.hud).sort((a, b) => Math.abs(a.t - f.t) - Math.abs(b.t - f.t));
+    const team = [0, 1, 2, 3, 4].map(row => lists.find(g => g.hud[side][row])?.hud[side][row]);
+    // Viper's orb is only a thin ring, so a dome is someone else's when there is someone else.
+    let who = team.filter(a => CAST[a] && a !== "Viper");
+    if (!who.length) who = team.filter(a => a === "Viper");
+    return who.length === 1 ? `${who[0]} ${CAST[who[0]][1]}` : null;
+  }
+  return null;
+}
+
+// Pairs each smoke with the charge that went out just before it appeared, which says whose it is.
+// Where two went out together, Omen's team-coloured marker on the spot settles it, then the tint.
+export function castSmokes(smokes, casts, markers = []) {
+  const pairs = [];
+  smokes.forEach((s, i) => casts.forEach((c, j) => {
+    const wait = s.t0 - c.t;
+    if (wait < -2 || wait > 6) return;
+    const mark = markers.find(m => Math.hypot(m.x - s.x, m.y - s.y) < 12 && m.t0 <= s.t0 + 1 && s.t0 - m.t0 < 8);
+    const tint = tintOf(s);
+    let cost = Math.abs(wait - 1);
+    if (mark) cost += c.agent === "Omen" && mark.team === c.team ? -10 : 10;
+    // A disc plainly in the other colour is not this charge: its own went unseen.
+    else if (tint != null && tint !== c.team) return;
+    pairs.push({ i, j, cost });
+  }));
+  const out = smokes.map(() => null), left = casts.map(c => c.left);
+  for (const p of pairs.sort((a, b) => a.cost - b.cost)) if (!out[p.i] && left[p.j]) { left[p.j]--; out[p.i] = casts[p.j]; }
   return out;
 }
 
@@ -225,14 +295,35 @@ export function analyze(input, kind, picked, listed) {
   const named = [...new Set((listed || []).flat().filter(Boolean))];
   const agents = picked?.length ? picked : listed?.flat().every(Boolean) ? named : [...new Set([...named, ...agentsIn(frames)])];
   const known = agents.length >= 4;
-  const icons = trackIcons(frames, known || picked?.length ? agents : []);
-  const by = (x, y) => icons.some(i => Math.hypot(i.x - x, i.y - y) < 9);
+  const seen = trackIcons(frames, known || picked?.length ? agents : []);
+  // Omen's marker is only his smoke on the way: it says whose a dome is, and isn't counted itself.
+  const markers = seen.filter(i => i.name === "Omen Dark Cover"), icons = seen.filter(i => i.name !== "Omen Dark Cover");
+  // A star doesn't count here: her smoke comes up right where one was.
+  const by = (x, y) => icons.some(i => i.name !== "Astra Star" && Math.hypot(i.x - x, i.y - y) < 9);
   const blocked = barriers(frames, rounds);
   // Walls and lines are only looked for once the barriers are down: during the buy phase the
   // barriers themselves are drawn as short team-coloured lines.
   const live = frames.filter(f => !f.spawn && !rounds.some((r, i) => f.t >= r.start && f.t - r.start < (i ? 30 : 45)));
   const uses = [];
-  for (const s of P.trackSmokes(frames)) if (!by(s.x, s.y)) uses.push({ kind: "smoke", team: null, name: known ? only(agents, SMOKES) : null, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
+  const domes = P.trackSmokes(frames).filter(s => !by(s.x, s.y));
+  // A dome where one of Astra's stars sat a moment before is that star, in that team's colour.
+  const stars = icons.filter(i => i.name === "Astra Star");
+  const starOf = s => stars.find(i => Math.hypot(i.x - s.x, i.y - s.y) < 9 && i.t1 <= s.t0 && s.t0 - i.t1 <= 10);
+  for (const s of domes) if (starOf(s)) uses.push({ kind: "smoke", team: starOf(s).team, name: "Astra Nebula", at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
+  const smokes = domes.filter(s => !starOf(s));
+  const casts = smokeCasts(frames), whose = castSmokes(smokes, casts, markers);
+  smokes.forEach((s, i) => {
+    const c = whose[i];
+    let team = c ? c.team : null, name = c ? `${c.agent} ${CAST[c.agent][1]}` : null;
+    if (!c && casts.length) {
+      // The cards never showed this charge (they are covered as a round opens). Count it only
+      // if it lasted like a real smoke and its colour says whose side it is.
+      team = tintOf(s);
+      if (team == null || s.t1 - s.t0 < 8) return;
+      name = smokerOf(frames, team, s.t0);
+    } else if (!c) { team = tintOf(s); name = known ? only(agents, SMOKES) : null; }
+    if (name) uses.push({ kind: "smoke", team, name, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
+  });
   const walls = [];
   for (const w of P.trackWalls(live)) {
     const fit = P.lineFit(w.pts);
@@ -265,7 +356,7 @@ export function analyze(input, kind, picked, listed) {
     const bends = w.curved && (w.fit.off > 5 || mayBe("Phoenix", w.team, w.round) || mayBe("Harbor", w.team, w.round));
     const lane = !name && !bends && w.t1 - w.t0 <= 16 && w.fit.len >= 50 && agents.includes("Neon") && mayBe("Neon", w.team, w.round);
     if (lane) name = "Neon Fast Lane";
-    if (known && !name) continue;
+    if (!name) continue;
     const use = { kind: "wall", team: w.team, name, at: map(w.fit.cx, w.fit.cy), pts: w.pts.map(([x, y]) => map(x, y)), curved: !lane && w.curved, t0: w.t0, t1: w.t1 };
     if (lane) {
       const dx = Math.cos(w.fit.angle) * w.fit.len / 2, dy = Math.sin(w.fit.angle) * w.fit.len / 2;
@@ -274,12 +365,13 @@ export function analyze(input, kind, picked, listed) {
     }
     uses.push(use);
   }
-  // With no one in the game who lays a wire, a short line is a piece of a wall already counted.
-  for (const w of known && !agents.includes("Cypher") ? [] : trackWires(live, blocked)) {
+  // A short line is only worth naming when it can be Cypher's: otherwise it is a piece of a wall
+  // already counted, or nothing.
+  for (const w of agents.includes("Cypher") ? trackWires(live, blocked) : []) {
     const dx = Math.cos(w.angle) * w.len / 2, dy = Math.sin(w.angle) * w.len / 2;
-    uses.push({ kind: "line", team: w.team, at: map(w.x, w.y), pts: [map(w.x - dx, w.y - dy), map(w.x + dx, w.y + dy)], t0: w.t0, t1: w.t1 });
+    uses.push({ kind: "line", name: "Cypher Trapwire", team: w.team, at: map(w.x, w.y), pts: [map(w.x - dx, w.y - dy), map(w.x + dx, w.y + dy)], t0: w.t0, t1: w.t1 });
   }
-  for (const s of P.trackTrips(frames)) if (!by(s.x, s.y) && (!known || agents.includes("Cypher"))) uses.push({ kind: "trip", team: s.team, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
+  for (const s of P.trackTrips(frames)) if (!by(s.x, s.y) && agents.includes("Cypher")) uses.push({ kind: "trip", name: "Cypher Trapwire", team: s.team, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
   for (const i of icons) uses.push({ kind: "device", team: i.team, at: map(i.x, i.y), name: i.name, t0: i.t0, t1: i.t1 });
   for (const u of uses) {
     let n = -1;

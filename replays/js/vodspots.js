@@ -1,22 +1,15 @@
 // VOD reads (made by ../vod/) turned into the same "uses" Scout counts for replays. Pure data.
 // A read is { id, name, map, broadcast, rounds: [{ start, side }], uses: [...] }, with every
 // position on the minimap picture (0..1).
-import { CATALOG } from "./spots.js?v=20261231b";
+import { CATALOG } from "./spots.js?v=20261231d";
 
 export const VOD_KEY = "vsb-vod-matches";
 
 const def = (agent, name, kind, group, size = 0) => ({ id: `${agent}|${name}`, agent, name, kind, size, group });
-// Things a VOD shows without saying whose they are.
-const SMOKE = def("VOD", "smoke", "smoke", 350, 415);
-const WALL = def("VOD", "wall", "wall", 500);
-const CURVED = def("VOD", "curved wall", "wall", 500);
-const SHORT = def("VOD", "short wall or trip", "wall", 250);
 const extra = new Map();
 
 function abilityFor(u) {
-  if (u.kind === "smoke" && !u.name) return SMOKE;
-  if (u.kind === "wall" && !u.name) return u.curved ? CURVED : WALL;
-  if (u.kind === "line") return SHORT;
+  // Only abilities that can be named: a smoke or a line nobody can be put to is left out.
   const full = u.kind === "trip" ? "Cypher Trapwire" : u.name;
   if (!full) return null;
   const known = CATALOG.find(d => `${d.agent} ${d.name}` === full || `${d.agent} ${d.name}`.startsWith(`${full} (`));

@@ -1,7 +1,7 @@
 // Reads a VCT broadcast minimap (the panel top left of the video) frame by frame.
 // Pure functions on RGBA pixels, so the same code runs in the page and in a test.
 // Every frame is the broadcast's minimap panel scaled to W x H.
-import * as ICONS from "./icons.js?v=20261231b";
+import * as ICONS from "./icons.js?v=20261231d";
 
 export const W = 480, H = 440;
 // Where that panel sits in a 1920 x 1080 VCT broadcast.
@@ -264,7 +264,11 @@ export function findSmokes(px, model, fit) {
       const i = Math.round(y + s * 15) * W + Math.round(x + c * 15);
       if (L[i] > mean + 14 && L[i] < 185) lighter++;
     }
-    if (lighter >= 14) found.push({ x, y, score: lighter - dev + n / disc.length });
+    if (lighter >= 14) {
+      let warm = 0;
+      for (const d of disc) if (grey[k + d]) warm += px[(k + d) * 4] - px[(k + d) * 4 + 1];
+      found.push({ x, y, score: lighter - dev + n / disc.length, warm: warm / n });
+    }
   }
   found.sort((a, b) => b.score - a.score);
   const out = [];
@@ -277,7 +281,7 @@ export function trackSmokes(frames, maxGap = 2.6) {
   const tracks = [];
   for (const f of frames) for (const m of f.smokes || []) {
     const hit = tracks.find(k => f.t - k.t1 <= maxGap && Math.hypot(k.x - m.x, k.y - m.y) < 7);
-    if (hit) { hit.t1 = f.t; hit.seen++; } else tracks.push({ x: m.x, y: m.y, t0: f.t, t1: f.t, seen: 1 });
+    if (hit) { hit.t1 = f.t; hit.seen++; hit.warm += m.warm || 0; } else tracks.push({ x: m.x, y: m.y, t0: f.t, t1: f.t, seen: 1, warm: m.warm || 0 });
   }
   // Dark in most of the video: part of the picture, not a smoke.
   const fixed = k => frames.length > 20 && frames.filter(f => (f.smokes || []).some(m => Math.hypot(k.x - m.x, k.y - m.y) < 7)).length > frames.length * 0.6;

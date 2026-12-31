@@ -1,11 +1,11 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261231b";
-import { findMap, agentIcons } from "./assets.js?v=20261231b";
-import { gzip, gunzip } from "./library.js?v=20261231b";
-import { CATALOG, summarize, iconOf } from "./spots.js?v=20261231b";
-import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261231b";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261231d";
+import { findMap, agentIcons } from "./assets.js?v=20261231d";
+import { gzip, gunzip } from "./library.js?v=20261231d";
+import { CATALOG, summarize, iconOf } from "./spots.js?v=20261231d";
+import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261231d";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -58,7 +58,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     const old = new Map(vods.map(v => [v.id, v]));
     vods = saved.filter(r => r?.map && r.rounds && r.uses)
       .map(read => ({ include: true, flip: false, ...old.get(read.id), id: read.id, key: read.map.toLowerCase(), read }));
-    if (saved.some(r => String(r.id).startsWith("example-") && !(r.ver >= 2))) renewExample();
+    if (saved.some(r => String(r.id).startsWith("example-") && !(r.ver >= 3))) renewExample();
   }
   // An example kept from an earlier version of the reader: swap in the current one.
   let renewing = false;
@@ -66,7 +66,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     if (renewing) return;
     renewing = true;
     try {
-      const res = await fetch("vod/example-corrode.json?v=20261231b");
+      const res = await fetch("vod/example-corrode.json?v=20261231d");
       if (!res.ok) return;
       const fresh = new Map([].concat(await res.json()).map(r => [r.id, r]));
       localStorage.setItem(VOD_KEY, JSON.stringify(JSON.parse(localStorage.getItem(VOD_KEY) || "[]").map(r => fresh.get(r.id) || r)));
@@ -93,7 +93,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     x.onclick = closeReader;
     bar.append(title, x);
     const f = document.createElement("iframe");
-    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261231b";
+    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261231d";
     box.append(bar, f);
     document.body.appendChild(box);
   }
@@ -439,7 +439,7 @@ export function makeStack({ read, watch, onChange, toast }) {
       ? `Only ${n} ${n === 1 ? "match" : "matches"} here. Add more before you trust a pattern.`
       : `${n} matches · ${side} · ${rounds().length + data2.reduce((t, v) => t + v.keys.length, 0)} rounds`));
     if (vn && (F.buy || F.when !== "any")) box.appendChild(el("p", "sl-note warn", "VODs are left out while you filter by buy or timing: a video doesn't say either."));
-    else if (vn) box.appendChild(el("p", "sl-note", "VOD reading is early. Check it against the video." + (vodsShown().some(v => v.read.broadcast) ? " Broadcasts count both teams, by side, and smokes show under both sides." : "")));
+    else if (vn) box.appendChild(el("p", "sl-note", "VOD reading is early. Check it against the video." + (vodsShown().some(v => v.read.broadcast) ? " Broadcasts count both teams, by side." : "")));
     if (!data.length) box.appendChild(el("p", "sl-note", F.picks.size ? `Nothing found for that on ${side} with these filters.` : "Pick an ability to see where it usually goes."));
     for (const a of data) {
       const head = el("div", "sl-head"); head.style.setProperty("--c", abColors.get(a.def.id));

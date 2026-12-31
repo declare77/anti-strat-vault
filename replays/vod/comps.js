@@ -47,6 +47,51 @@ export function readHud(strips) {
   });
 }
 
+// Ability charges. Each card in the team lists has a health bar in the team's colour and, under
+// it, a dash for every charge left of each ability (C, Q, E). A charge going out is a cast.
+export const PIPS = [{ x: 70, y: 586, w: 220, h: 480 }, { x: 1650, y: 586, w: 220, h: 480 }];
+const BAR = [[120, 280], [1660, 1820]], SLOT = [[95, 137, 179], [1741, 1783, 1825]];
+
+// strips: the RGBA pixels of the two PIPS. Per side, per card: { c: 0 teal, 1 red or null when
+// dead, n: charges in the three slots }.
+export function readPips(strips) {
+  return strips.map((rgba, side) => {
+    const { x, y, w } = PIPS[side];
+    return Array.from({ length: 5 }, (_, row) => {
+      let teal = 0, red = 0, total = 0;
+      for (let py = 591 + STEP * row; py < 595 + STEP * row; py++) for (let px = BAR[side][0]; px < BAR[side][1]; px++) {
+        const i = ((py - y) * w + px - x) * 4, r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+        total++;
+        if (g > 190 && r < 140 && b > 140) teal++; else if (r > 190 && g < 120 && b < 150) red++;
+      }
+      return { c: Math.max(teal, red) > total * 0.12 ? (teal > red ? 0 : 1) : null, n: SLOT[side].map(at => dashes(rgba, w, at - 19 - x, 625 + STEP * row - y)) };
+    });
+  });
+}
+
+// Short white bars in a 39 x 10 box.
+function dashes(rgba, stride, x0, y0) {
+  const W = 39, H = 10, on = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = ((y0 + y) * stride + x0 + x) * 4;
+    on[y * W + x] = Math.min(rgba[i], rgba[i + 1], rgba[i + 2]) > 185 ? 1 : 0;
+  }
+  let count = 0;
+  for (let k = 0; k < W * H; k++) {
+    if (!on[k]) continue;
+    const stack = [k]; on[k] = 0;
+    let n = 0, left = W, right = 0, top = H, bottom = 0;
+    while (stack.length) {
+      const at = stack.pop(), x = at % W, y = (at / W) | 0;
+      n++; left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (nx >= 0 && ny >= 0 && nx < W && ny < H && on[ny * W + nx]) { on[ny * W + nx] = 0; stack.push(ny * W + nx); }
+    }
+    const bw = right - left + 1, bh = bottom - top + 1;
+    if (bw >= 5 && bw <= 13 && bh <= 5 && n >= bw * bh * 0.6) count++;
+  }
+  return count;
+}
+
 // The two score numbers at the top, as white-or-not pixels. They change once a round and at no
 // other time, which tells rounds apart better than watching the spawns. Null when they're not there.
 export const SCORES = [{ x: 795, y: 14, w: 64, h: 36 }, { x: 1060, y: 14, w: 64, h: 36 }];
