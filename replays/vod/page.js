@@ -1,10 +1,11 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261230c";
-import * as F from "./find.js?v=20261230c";
-import * as E from "./events.js?v=20261230c";
-import * as ICONS from "./icons.js?v=20261230c";
-import { cluster } from "../js/spots.js?v=20261230c";
+import * as P from "./parse.js?v=20261230d";
+import * as F from "./find.js?v=20261230d";
+import * as E from "./events.js?v=20261230d";
+import * as ICONS from "./icons.js?v=20261230d";
+import * as COMPS from "./comps.js?v=20261230d";
+import { cluster } from "../js/spots.js?v=20261230d";
 
 const $ = id => document.getElementById(id);
 // Opened from Scout: no results of its own, just hand back what was read.
@@ -137,6 +138,15 @@ function pixels() {
   else workG.drawImage(source.el, box.x, box.y, box.w, boxH(), 0, 0, F.RW, F.RH);
   return workG.getImageData(0, 0, F.RW, F.RH).data;
 }
+// The broadcast's team lists, down both sides of a full 1920x1080 picture.
+const full = document.createElement("canvas"); full.width = 1920; full.height = 1080;
+const fullG = full.getContext("2d", { willReadFrequently: true });
+function hud() {
+  const scale = box.w / F.RW;
+  fullG.fillStyle = "#000"; fullG.fillRect(0, 0, 1920, 1080);
+  fullG.drawImage(source.el, box.x, box.y, 1920 * scale, 1080 * scale, 0, 0, 1920, 1080);
+  return COMPS.readHud(COMPS.STRIPS.map(s => fullG.getImageData(s.x, s.y, s.w, s.h).data));
+}
 function preview(flat) { $("crop").getContext("2d").putImageData(new ImageData(flat, P.W, P.H), 0, 0); }
 
 // Looks for the minimap. Only the picked map, or the one already found, to keep it quick.
@@ -148,8 +158,8 @@ async function locate(px, last) {
 }
 
 let loading = null;
-const weights = name => fetch(`icons/${name}.bin?v=20261230c`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
-const iconModel = () => loading ||= Promise.all([weights("model").then(ICONS.setModel), weights("faces").then(ICONS.setFaces)]).catch(e => { loading = null; throw e; });
+const weights = name => fetch(`icons/${name}.bin?v=20261230d`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+const iconModel = () => loading ||= Promise.all([weights("model").then(ICONS.setModel), weights("faces").then(ICONS.setFaces), weights("hud").then(COMPS.setHud)]).catch(e => { loading = null; throw e; });
 
 $("stopBtn").onclick = () => stop = true;
 $("readBtn").addEventListener("click", async () => {
@@ -157,7 +167,7 @@ $("readBtn").addEventListener("click", async () => {
   stop = false;
   try { await iconModel(); } catch { $("status").textContent = "Couldn't load the icon reader. Try again."; return; }
   $("readBtn").disabled = true; $("stopBtn").classList.remove("hide");
-  const frames = [];
+  const frames = [], lists = [];
   let fit = null, missed = 0, wait = 0, skipped = 0;
   const take = async t => {
     const px = pixels();
@@ -175,6 +185,7 @@ $("readBtn").addEventListener("click", async () => {
     missed = 0;
     const flat = F.straighten(px, fit);
     preview(flat);
+    if (!panelOnly() && (frames.length % 10 === 0 || source.kind === "shots")) lists.push(hud());
     frames.push({ t, spawn: E.atSpawn(flat, models[fit.name]), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot }) });
   };
   try {
@@ -204,10 +215,10 @@ $("readBtn").addEventListener("click", async () => {
   }
   $("readBtn").disabled = false; $("stopBtn").classList.add("hide");
   if (!frames.length) { $("status").textContent = "No still minimap found. It has to stay put (not spin or follow the player) and not be covered."; return; }
-  const read = E.analyze(frames, $("kind").value, [...$("agents").querySelectorAll(":checked")].map(c => c.value));
+  const read = E.analyze(frames, $("kind").value, [...$("agents").querySelectorAll(":checked")].map(c => c.value), COMPS.hudComps(lists));
   const id = Date.now();
-  const kept = keep({ id, name: label, map: fit.name, frames: frames.length, broadcast: read.broadcast, rounds: read.rounds, uses: read.uses });
-  $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found. ` + (read.agents.length ? `Agents seen: ${read.agents.join(", ")}. ` : "") + (read.broadcast ? "Read as a broadcast: green is defense, red is attack." : "Read as a player's screen: green is their team.") + (skipped ? ` ${skipped} frames had no minimap.` : "");
+  const kept = keep({ id, name: label, map: fit.name, frames: frames.length, broadcast: read.broadcast, rounds: read.rounds, comps: read.comps, uses: read.uses });
+  $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found. ` + (read.comps.flat().some(Boolean) ? `Comps: ${read.comps.map(c => c.map(a => a || "?").join(", ")).join(" vs ")}. ` : "") + (read.broadcast ? "Read as a broadcast: green is defense, red is attack." : "Read as a player's screen: green is their team.") + (skipped ? ` ${skipped} frames had no minimap.` : "");
   view.map = fit.name; show();
   if (embed && !read.rounds.length) $("status").textContent = "No rounds found in that clip. Start it from a buy phase and include at least one full round.";
   else if (kept) tellScout(id);
@@ -226,7 +237,7 @@ function save() {
 function keep(match) { matches.push(match); return save(); }
 // Two maps already read, so the results can be seen without a video.
 $("exampleBtn").onclick = async () => {
-  const res = await fetch("example-corrode.json?v=20261230c");
+  const res = await fetch("example-corrode.json?v=20261230d");
   if (!res.ok) { alert("Couldn't load the example."); return; }
   const list = [].concat(await res.json());
   matches = matches.filter(x => !list.some(m => m.id === x.id));
@@ -289,6 +300,7 @@ async function paint(spots) {
     const u = s.rep, x = s.x * 1024, y = s.y * 1024, colour = u.team == null ? NEUTRAL : COLOURS[u.team];
     g.globalAlpha = focus == null || focus === i ? 1 : 0.2;
     if (u.kind === "smoke") { g.fillStyle = "#d5dde566"; g.strokeStyle = NEUTRAL; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 27, 0, 7); g.fill(); g.stroke(); }
+    else if (u.segs) { for (const seg of u.segs) line(seg, colour, 6); }
     else if (u.kind === "wall") { const cloud = u.pts; g.fillStyle = colour; for (const [a, b] of cloud) { g.beginPath(); g.arc(a * 1024, b * 1024, 6, 0, 7); g.fill(); } }
     else if (u.kind === "line") line(u.pts, colour, 7);
     else if (u.kind === "trip") { g.fillStyle = colour; g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill(); }

@@ -1,11 +1,11 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261230c";
-import { findMap, agentIcons } from "./assets.js?v=20261230c";
-import { gzip, gunzip } from "./library.js?v=20261230c";
-import { CATALOG, summarize, iconOf } from "./spots.js?v=20261230c";
-import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261230c";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261230d";
+import { findMap, agentIcons } from "./assets.js?v=20261230d";
+import { gzip, gunzip } from "./library.js?v=20261230d";
+import { CATALOG, summarize, iconOf } from "./spots.js?v=20261230d";
+import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261230d";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -58,6 +58,20 @@ export function makeStack({ read, watch, onChange, toast }) {
     const old = new Map(vods.map(v => [v.id, v]));
     vods = saved.filter(r => r?.map && r.rounds && r.uses)
       .map(read => ({ include: true, flip: false, ...old.get(read.id), id: read.id, key: read.map.toLowerCase(), read }));
+    if (saved.some(r => String(r.id).startsWith("example-") && !r.comps)) renewExample();
+  }
+  // An example kept from before comps were read: swap in the current one.
+  let renewing = false;
+  async function renewExample() {
+    if (renewing) return;
+    renewing = true;
+    try {
+      const res = await fetch("vod/example-corrode.json?v=20261230d");
+      if (!res.ok) return;
+      const fresh = new Map([].concat(await res.json()).map(r => [r.id, r]));
+      localStorage.setItem(VOD_KEY, JSON.stringify(JSON.parse(localStorage.getItem(VOD_KEY) || "[]").map(r => fresh.get(r.id) || r)));
+      loadVods(); viewKey = ""; refresh();
+    } catch { /* offline or storage blocked: the old one still works */ }
   }
   function forgetVod(id) {
     try { localStorage.setItem(VOD_KEY, JSON.stringify(JSON.parse(localStorage.getItem(VOD_KEY) || "[]").filter(r => r.id !== id))); } catch { /* storage blocked */ }
@@ -79,7 +93,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     x.onclick = closeReader;
     bar.append(title, x);
     const f = document.createElement("iframe");
-    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261230c";
+    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261230d";
     box.append(bar, f);
     document.body.appendChild(box);
   }
@@ -95,6 +109,29 @@ export function makeStack({ read, watch, onChange, toast }) {
     toast(`VOD added: ${n} things found over ${rounds} ${rounds === 1 ? "round" : "rounds"}.`, 7000);
   });
   $("stVodBtn").onclick = openReader;
+
+  // ---- comps -----------------------------------------------------------------------------
+  // Both teams of a match, five agents each. A slot nobody could read shows a question mark.
+  function compRows(sides) {
+    const box = document.createElement("div"); box.className = "st-comps";
+    for (const [who, agents] of sides) {
+      const row = document.createElement("div"), name = document.createElement("span");
+      name.textContent = who; name.title = who; row.appendChild(name);
+      for (let i = 0; i < 5; i++) {
+        const slot = document.createElement("i");
+        slot.dataset.agent = agents[i] || ""; slot.title = agents[i] || "Couldn't tell";
+        fillSlot(slot); row.appendChild(slot);
+      }
+      box.appendChild(row);
+    }
+    return box;
+  }
+  function fillSlot(slot) {
+    const a = slot.dataset.agent, src = icons[a]?.src;
+    if (!src) { slot.textContent = a ? a.slice(0, 2) : "?"; return; }
+    const img = new Image(); img.src = src; img.alt = a; slot.replaceChildren(img);
+  }
+  const fillComps = () => { for (const slot of $("stMatches").querySelectorAll(".st-comps i")) fillSlot(slot); };
 
   // ---- rounds ----------------------------------------------------------------------------
   function buyType(m, r, team) {
@@ -559,10 +596,11 @@ export function makeStack({ read, watch, onChange, toast }) {
       li.innerHTML = `<label><input type="checkbox"><span class="lm"><b></b><span></span></span></label><button type="button" class="stflip">Other team</button><button type="button" class="strm" title="Take this match out">✕</button>`;
       const cb = li.querySelector("input"); cb.checked = m.include;
       cb.onchange = () => { m.include = cb.checked; refresh(); };
-      const team = m.r.players.filter(p => p.team === m.team).map(p => p.agent);
+      const five = mine => m.r.players.filter(p => (p.team === m.team) === mine).map(p => p.agent);
       li.querySelector("b").textContent = `Match ${i + 1}` + (m.sure ? "" : " · check team");
       li.querySelector("b").title = m.name;
-      li.querySelector(".lm span").textContent = team.join(", ");
+      li.querySelector(".lm span").textContent = m.name;
+      li.appendChild(compRows([["Scouting", five(true)], ["Against", five(false)]]));
       li.querySelector(".stflip").onclick = () => { m.flip = !m.flip; refresh(); };
       li.querySelector(".strm").onclick = () => { matches.splice(matches.indexOf(m), 1); refresh(); };
       ul.appendChild(li);
@@ -580,6 +618,12 @@ export function makeStack({ read, watch, onChange, toast }) {
       flip.hidden = m.read.broadcast;
       flip.onclick = () => { m.flip = !m.flip; refresh(); };
       li.querySelector(".strm").onclick = () => { if (confirm("Delete this VOD read? You'd have to read the video again.")) { forgetVod(m.id); refresh(); } };
+      const comps = m.read.comps;
+      if (comps?.flat().some(Boolean)) {
+        // Broadcast lists name their teams; a player's own screen has their team first.
+        const who = m.read.teams || (m.read.broadcast ? ["Team 1", "Team 2"] : m.flip ? ["Enemy", "Their team"] : ["Their team", "Enemy"]);
+        li.appendChild(compRows(comps.map((c, i) => [who[i], c])));
+      }
       ul.appendChild(li);
     });
 
@@ -597,8 +641,8 @@ export function makeStack({ read, watch, onChange, toast }) {
     $("stBody").hidden = !total();
     $("stBusy").hidden = !busyMsg; $("stBusy").lastElementChild.textContent = busyMsg;
     onChange(total() ? `${maps.get(F.map)?.name || ""} · ${shown().length + vodsShown().length} of ${shown(false).length + vodsShown(false).length} matches` : "");
-    const need = [...new Set(matches.flatMap(m => m.r.players.map(p => p.agent)))].filter(a => !icons[a]);
-    if (need.length) agentIcons(need).then(got => { Object.assign(icons, got); dirty = true; });
+    const need = [...new Set([...matches.flatMap(m => m.r.players.map(p => p.agent)), ...vods.flatMap(m => (m.read.comps || []).flat())])].filter(a => a && !icons[a]);
+    if (need.length) agentIcons(need).then(got => { if (!Object.keys(got).length) return; Object.assign(icons, got); dirty = true; fillComps(); });
   }
   function refresh() {
     hidePick(); renderSide(); heatKey = ""; dirty = true;

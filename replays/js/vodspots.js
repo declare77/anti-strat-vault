@@ -1,7 +1,7 @@
 // VOD reads (made by ../vod/) turned into the same "uses" Scout counts for replays. Pure data.
 // A read is { id, name, map, broadcast, rounds: [{ start, side }], uses: [...] }, with every
 // position on the minimap picture (0..1).
-import { CATALOG } from "./spots.js?v=20261230c";
+import { CATALOG } from "./spots.js?v=20261230d";
 
 export const VOD_KEY = "vsb-vod-matches";
 
@@ -55,8 +55,9 @@ export function vodSide(m, side, toGame) {
     const pts = u.pts?.map(toGame);
     seen.push({
       ab: d.id, def: d, round: u.round, team: u.team, x, y, at: u.t0, t: null, post: false, vod: true,
-      lines: u.kind === "line" && pts ? [pts] : null,
-      cloud: u.kind === "wall" && pts ? pts : null,
+      // A screen is straight lines, the way replays draw it. Other walls can bend: dots.
+      lines: u.segs ? u.segs.map(s => s.map(toGame)) : u.kind === "line" && pts ? [pts] : null,
+      cloud: u.kind === "wall" && !u.segs && pts ? pts : null,
       key: `v${m.id}:${u.round}`, m, r: { index: u.round },
     });
   }
