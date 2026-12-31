@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261231a";
-import { CANON } from "./find.js?v=20261231a";
+import * as P from "./parse.js?v=20261231b";
+import { CANON } from "./find.js?v=20261231b";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {
@@ -124,6 +124,8 @@ function trackIcons(frames, agents) {
     const sure = sum / k.seen;
     // Most looks have to agree, and be fairly sure of it.
     if (!(k.seen >= 3 && k.t1 - k.t0 >= 2 && sure >= 0.6) && !(k.seen === 2 && sure >= 0.85 && agents.length)) continue;
+    // Omen's marker is only his smoke on the way: the smoke itself is already counted.
+    if (name === "Omen Dark Cover") continue;
     out.push({ x: k.x, y: k.y, team: k.team, name, sure, t0: k.t0, t1: k.t1 });
   }
   return out;

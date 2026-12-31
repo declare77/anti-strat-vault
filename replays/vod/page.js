@@ -1,11 +1,11 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261231a";
-import * as F from "./find.js?v=20261231a";
-import * as E from "./events.js?v=20261231a";
-import * as ICONS from "./icons.js?v=20261231a";
-import * as COMPS from "./comps.js?v=20261231a";
-import { cluster } from "../js/spots.js?v=20261231a";
+import * as P from "./parse.js?v=20261231b";
+import * as F from "./find.js?v=20261231b";
+import * as E from "./events.js?v=20261231b";
+import * as ICONS from "./icons.js?v=20261231b";
+import * as COMPS from "./comps.js?v=20261231b";
+import { cluster } from "../js/spots.js?v=20261231b";
 
 const $ = id => document.getElementById(id);
 // Opened from Scout: no results of its own, just hand back what was read.
@@ -166,7 +166,7 @@ async function locate(px, last) {
 }
 
 let loading = null;
-const weights = name => fetch(`icons/${name}.bin?v=20261231a`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+const weights = name => fetch(`icons/${name}.bin?v=20261231b`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
 const iconModel = () => loading ||= Promise.all([weights("model").then(ICONS.setModel), weights("faces").then(ICONS.setFaces), weights("hud").then(COMPS.setHud)]).catch(e => { loading = null; throw e; });
 
 $("stopBtn").onclick = () => stop = true;
@@ -245,7 +245,7 @@ function save() {
 function keep(match) { matches.push(match); return save(); }
 // Two maps already read, so the results can be seen without a video.
 $("exampleBtn").onclick = async () => {
-  const res = await fetch("example-corrode.json?v=20261231a");
+  const res = await fetch("example-corrode.json?v=20261231b");
   if (!res.ok) { alert("Couldn't load the example."); return; }
   const list = [].concat(await res.json());
   matches = matches.filter(x => !list.some(m => m.id === x.id));
