@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261230d";
-import { CANON } from "./find.js?v=20261230d";
+import * as P from "./parse.js?v=20261230e";
+import { CANON } from "./find.js?v=20261230e";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {
@@ -36,7 +36,37 @@ export function isBroadcast(frames) {
   return seen.length >= 4 && both.length > seen.length * 0.4;
 }
 
-// A new round starts when a team is back in spawn after having been away for a while.
+// How unlike two readings of the score are: 0 the same, 1 nothing in common.
+function unlike(a, b) {
+  let differ = 0, on = 0;
+  for (let i = 0; i < a.length; i++) { differ += a[i] ^ b[i]; on += a[i] | b[i]; }
+  return differ / Math.max(1, on);
+}
+// Rounds by the scoreboard: a pair of numbers not seen before, and holding still, is a new round.
+function scoreRounds(frames) {
+  const seen = [], starts = [];
+  let held = null, count = 0;
+  for (const f of frames) {
+    if (!f.score) continue;
+    if (held && unlike(held.bits, f.score) < 0.12) count++; else { held = { bits: f.score, t: f.t }; count = 1; }
+    if (count !== 4 || seen.some(s => unlike(s, held.bits) < 0.12)) continue;
+    seen.push(held.bits); starts.push(held.t);
+  }
+  // Too few changes to go by (a short clip, or no scoreboard).
+  if (starts.length < 2) return null;
+  const rounds = starts.flatMap((changed, i) => {
+    const next = starts[i + 1] ?? Infinity;
+    // The buy phase begins a few seconds after the number changes.
+    const buy = frames.find(f => f.spawn && f.t >= changed && f.t < Math.min(next, changed + 30));
+    // The clip can open part way through a round: without its buy phase, leave it out.
+    return buy || i ? [{ start: buy ? buy.t : changed + 8, side: buy?.spawn.side || "def" }] : [];
+  });
+  // No round is over this soon: the earlier one was a replay or the tail of the round before.
+  return rounds.filter((r, i) => !rounds[i + 1] || rounds[i + 1].start - r.start >= 35);
+}
+
+// Without a scoreboard: a new round starts when a team is back in spawn after having been away
+// for a while.
 export function findRounds(frames) {
   const rounds = [];
   let last = -1e9;
@@ -188,7 +218,7 @@ export function analyze(input, kind, picked, listed) {
   const broadcast = kind ? kind === "broadcast" : isBroadcast(input);
   // Green is always the defense on a broadcast, so any other spawn reading there is a mistake.
   const frames = broadcast ? input.map(f => f.spawn && f.spawn.side !== "def" ? { ...f, spawn: null } : f) : input;
-  const rounds = findRounds(frames);
+  const rounds = (broadcast && scoreRounds(frames)) || findRounds(frames);
   // Comps read off the broadcast's team lists are the surest word on who is in the game.
   const named = [...new Set((listed || []).flat().filter(Boolean))];
   const agents = picked?.length ? picked : listed?.flat().every(Boolean) ? named : [...new Set([...named, ...agentsIn(frames)])];
@@ -212,15 +242,35 @@ export function analyze(input, kind, picked, listed) {
   // Whether this colour has that agent around this round: a wall of the other team's can't be it.
   const mayBe = (agent, team, round) => {
     const from = rounds[Math.max(0, round - 2)]?.start ?? -Infinity, to = rounds[Math.max(0, round) + 3]?.start ?? Infinity, n = [0, 0];
-    for (const f of frames) if (f.t >= from && f.t < to) for (const p of f.players || []) if (p.agent === agent) n[p.team]++;
+    const near = frames.filter(f => f.t >= from && f.t < to).flatMap(f => f.players || []);
+    for (const p of near) if (p.agent === agent) n[p.team]++;
+    // With both team lists read, settle which list is which colour and go by that.
+    if (listed?.flat().every(Boolean)) {
+      let same = 0, swapped = 0;
+      for (const p of near) for (let t = 0; t < 2; t++) if (p.agent && listed[t].includes(p.agent) && !listed[1 - t].includes(p.agent)) p.team === t ? same++ : swapped++;
+      if (Math.abs(same - swapped) >= 5) return listed[same > swapped ? team : 1 - team].includes(agent);
+    }
     return n[team] >= 3 && n[team] >= n[1 - team] * 0.25;
   };
   const screen = known && agents.includes("Viper") ? screens(walls, live, rounds, mayBe) : { out: [], used: new Set() };
   uses.push(...screen.out);
   for (const w of walls) {
     // With the comps known, a wall nobody there could have made is a misread.
-    if (screen.used.has(w) || (known && (!w.name || w.name === "Viper Toxic Screen" || !mayBe(w.name.split(" ")[0], w.team, w.round)))) continue;
-    uses.push({ kind: "wall", team: w.team, name: w.name, at: map(w.fit.cx, w.fit.cy), pts: w.pts.map(([x, y]) => map(x, y)), curved: w.curved, t0: w.t0, t1: w.t1 });
+    if (screen.used.has(w)) continue;
+    let name = w.name === "Viper Toxic Screen" || (w.name && !mayBe(w.name.split(" ")[0], w.team, w.round)) ? null : w.name;
+    // A straight wall that is soon gone, on the side with Neon, is her Fast Lane.
+    // Its arrow tip can make it read as slightly bent.
+    const bends = w.curved && (w.fit.off > 5 || mayBe("Phoenix", w.team, w.round) || mayBe("Harbor", w.team, w.round));
+    const lane = !name && !bends && w.t1 - w.t0 <= 16 && w.fit.len >= 50 && agents.includes("Neon") && mayBe("Neon", w.team, w.round);
+    if (lane) name = "Neon Fast Lane";
+    if (known && !name) continue;
+    const use = { kind: "wall", team: w.team, name, at: map(w.fit.cx, w.fit.cy), pts: w.pts.map(([x, y]) => map(x, y)), curved: !lane && w.curved, t0: w.t0, t1: w.t1 };
+    if (lane) {
+      const dx = Math.cos(w.fit.angle) * w.fit.len / 2, dy = Math.sin(w.fit.angle) * w.fit.len / 2;
+      use.segs = [[map(w.fit.cx - dx, w.fit.cy - dy), map(w.fit.cx + dx, w.fit.cy + dy)]];
+      use.pts = use.segs.flat();
+    }
+    uses.push(use);
   }
   // With no one in the game who lays a wire, a short line is a piece of a wall already counted.
   for (const w of known && !agents.includes("Cypher") ? [] : trackWires(live, blocked)) {

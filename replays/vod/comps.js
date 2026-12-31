@@ -47,6 +47,24 @@ export function readHud(strips) {
   });
 }
 
+// The two score numbers at the top, as white-or-not pixels. They change once a round and at no
+// other time, which tells rounds apart better than watching the spawns. Null when they're not there.
+export const SCORES = [{ x: 795, y: 14, w: 64, h: 36 }, { x: 1060, y: 14, w: 64, h: 36 }];
+export function scoreBits(boxes) {
+  const bits = [];
+  for (const rgba of boxes) {
+    const n = rgba.length / 4;
+    let white = 0;
+    for (let i = 0; i < n; i++) {
+      const on = Math.min(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) > 175 ? 1 : 0;
+      bits.push(on); white += on;
+    }
+    // A digit or two: not nothing, and not a bright scene where the scoreboard should be.
+    if (white < n * 0.03 || white > n * 0.3) return null;
+  }
+  return bits;
+}
+
 // Many frames into two comps. A slot nobody could read stays null; nothing at all gives null.
 export function hudComps(reads) {
   const teams = [new Map(), new Map()];

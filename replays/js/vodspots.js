@@ -1,7 +1,7 @@
 // VOD reads (made by ../vod/) turned into the same "uses" Scout counts for replays. Pure data.
 // A read is { id, name, map, broadcast, rounds: [{ start, side }], uses: [...] }, with every
 // position on the minimap picture (0..1).
-import { CATALOG } from "./spots.js?v=20261230d";
+import { CATALOG } from "./spots.js?v=20261230e";
 
 export const VOD_KEY = "vsb-vod-matches";
 
