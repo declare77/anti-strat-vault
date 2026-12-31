@@ -1,7 +1,7 @@
 // Reads a VCT broadcast minimap (the panel top left of the video) frame by frame.
 // Pure functions on RGBA pixels, so the same code runs in the page and in a test.
 // Every frame is the broadcast's minimap panel scaled to W x H.
-import * as ICONS from "./icons.js?v=20261230b";
+import * as ICONS from "./icons.js?v=20261230c";
 
 export const W = 480, H = 440;
 // Where that panel sits in a 1920 x 1080 VCT broadcast.
@@ -398,14 +398,7 @@ export function findIcons(px, model, fit) {
   const found = [];
   for (const c of centres) {
     const chances = ICONS.classify(patchAt(px, fit, c.x, c.y, ICONS.SIZE));
-    // Told which agents are playing, only their abilities are in the running.
-    let best = 0, total = chances[0];
-    for (let i = 1; i < chances.length; i++) {
-      if (fit.agents?.length && !fit.agents.some(a => ICONS.NAMES[i].startsWith(a + " "))) continue;
-      total += chances[i];
-      if (!best || chances[i] > chances[best]) best = i;
-    }
-    if (!best || chances[best] / total < 0.5 || chances[best] < 0.15) continue;
+    if (chances[0] > 0.7) continue;
     // Red or green, whichever the marker is.
     let red = 0;
     for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
@@ -413,12 +406,35 @@ export function findIcons(px, model, fit) {
       const k = ((c.y + dy) * W + c.x + dx) * 4;
       red += px[k] - px[k + 1];
     }
-    found.push({ x: c.x, y: c.y, team: red > 0 ? 1 : 0, name: ICONS.NAMES[best], sure: chances[best] / total });
+    found.push({ x: c.x, y: c.y, team: red > 0 ? 1 : 0, chances });
   }
-  found.sort((a, b) => b.sure - a.sure);
+  found.sort((a, b) => a.chances[0] - b.chances[0]);
   const out = [];
   for (const p of found) if (!out.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 14)) out.push(p);
   return out;
+}
+
+// Which ability a marker is. With the agents known, only theirs are in the running.
+export function nameIcon(chances, agents) {
+  let best = 0, total = chances[0];
+  for (let i = 1; i < chances.length; i++) {
+    if (agents?.length && !agents.some(a => ICONS.NAMES[i].startsWith(a + " "))) continue;
+    total += chances[i];
+    if (!best || chances[i] > chances[best]) best = i;
+  }
+  if (!best || chances[best] / total < 0.5 || chances[best] < 0.15) return null;
+  return { name: ICONS.NAMES[best], sure: chances[best] / total };
+}
+
+// Whose portrait each player dot is.
+function whoIs(px, fit, players) {
+  if (!ICONS.facesReady()) return players;
+  return players.map(p => {
+    const c = ICONS.face(patchAt(px, fit, p.x, p.y, ICONS.SIZE));
+    let best = 0;
+    for (let i = 1; i < c.length; i++) if (c[i] > c[best]) best = i;
+    return best && c[best] >= 0.8 ? { ...p, agent: ICONS.AGENTS[best] } : p;
+  });
 }
 
 // The symbol is drawn upright on screen: turn the straightened crop back the same way.
@@ -477,8 +493,8 @@ export function findSpike(px, model, fit) {
 export function readFrame(px, model, fit) {
   const players = findPlayers(px, model, fit);
   // What is on a marker is the ability's symbol, not a Cypher trip or a wire.
-  const icons = findIcons(px, model, fit), clear = o => !icons.some(d => Math.hypot(d.x - o.x, d.y - o.y) < 11);
-  return { players, walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), trips: findTrips(px, model, fit).filter(clear), icons, wires: findWires(px, model, fit, players).filter(clear), spike: findSpike(px, model, fit) };
+  const icons = findIcons(px, model, fit), clear = o => !icons.some(d => d.chances[0] < 0.4 && Math.hypot(d.x - o.x, d.y - o.y) < 11);
+  return { players: whoIs(px, fit, players), walls: findWalls(px, model, fit, players), smokes: findSmokes(px, model, fit), trips: findTrips(px, model, fit).filter(clear), icons, wires: findWires(px, model, fit, players).filter(clear), spike: findSpike(px, model, fit) };
 }
 
 // --- over time --------------------------------------------------------------------------

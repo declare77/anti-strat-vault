@@ -636,3 +636,5 @@ body.stacking .stackview{display:flex;flex-direction:column;overflow:auto;paddin
 }
 #stackBackBtn[hidden]{display:none}
 #stackBackBtn:not([hidden]) + .matchinfo{display:none}
+
+.ab-ico{width:14px;height:14px;vertical-align:-2px;margin-right:5px;flex:none}

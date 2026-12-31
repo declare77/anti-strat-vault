@@ -1,7 +1,7 @@
 // Turns frame-by-frame readings into rounds (with the side played) and ability uses, placed in
 // map coordinates (0..1 on the minimap picture). Pure data, so it can be checked in Node.
-import * as P from "./parse.js?v=20261230b";
-import { CANON } from "./find.js?v=20261230b";
+import * as P from "./parse.js?v=20261230c";
+import { CANON } from "./find.js?v=20261230c";
 
 // Attacker and defender spawn on each minimap picture (from valorant-api's callouts).
 export const SPAWNS = {
@@ -66,46 +66,80 @@ function trackWires(frames, blocked) {
   return tracks.filter(k => k.seen >= 3 && k.t1 - k.t0 >= 3 && !blocked.some(b => Math.hypot(b.x - k.x, b.y - k.y) < 9));
 }
 
-// A marker stays put. Every look at it is a vote on what it is, and it has to be seen a few times.
-function trackIcons(frames) {
+// Which agents are in this game, from the portraits read off the minimap over the whole video.
+export function agentsIn(frames) {
+  const n = new Map();
+  for (const f of frames) for (const p of f.players || []) if (p.agent) n.set(p.agent, (n.get(p.agent) || 0) + 1);
+  const list = [...n].sort((a, b) => b[1] - a[1]);
+  if (!list.length) return [];
+  // Ten at most. A real one turns up far more often than a misread does.
+  const least = Math.max(3, list[0][1] * 0.012, list[Math.min(list.length, 6) - 1][1] * 0.12);
+  return list.filter(([, c]) => c >= least).slice(0, 10).map(([a]) => a);
+}
+
+// A marker stays put. Every look at it is a vote on what it is. Something long-lived has to be
+// seen a few times; a flash or a dart is only there a moment, so two very sure looks will do.
+function trackIcons(frames, agents) {
   const tracks = [];
   for (const f of frames) for (const i of f.icons || []) {
+    const named = P.nameIcon(i.chances, agents);
+    if (!named) continue;
     let hit = tracks.find(k => f.t - k.t1 <= 12 && k.team === i.team && Math.hypot(k.x - i.x, k.y - i.y) < 7);
     if (!hit) tracks.push(hit = { x: i.x, y: i.y, team: i.team, votes: {}, t0: f.t, t1: f.t, seen: 0 });
-    hit.t1 = f.t; hit.seen++; hit.votes[i.name] = (hit.votes[i.name] || 0) + i.sure;
+    hit.t1 = f.t; hit.seen++; hit.votes[named.name] = (hit.votes[named.name] || 0) + named.sure;
   }
   const out = [];
   for (const k of tracks) {
-    if (k.seen < 3 || k.t1 - k.t0 < 3) continue;
     const [name, sum] = Object.entries(k.votes).sort((a, b) => b[1] - a[1])[0];
+    const sure = sum / k.seen;
     // Most looks have to agree, and be fairly sure of it.
-    if (sum / k.seen < 0.55) continue;
-    out.push({ x: k.x, y: k.y, team: k.team, name, sure: sum / k.seen, t0: k.t0, t1: k.t1 });
+    if (!(k.seen >= 3 && k.t1 - k.t0 >= 2 && sure >= 0.6) && !(k.seen === 2 && sure >= 0.85 && agents.length)) continue;
+    out.push({ x: k.x, y: k.y, team: k.team, name, sure, t0: k.t0, t1: k.t1 });
   }
   return out;
 }
 
+// A smoke or a wall doesn't say whose it is, but the agents in the game often settle it.
+const SMOKES = { Omen: "Dark Cover", Brimstone: "Sky Smoke", Clove: "Ruse", Astra: "Nebula", Miks: "Waveform", Harbor: "Cove" };
+function only(agents, table) {
+  const hit = Object.keys(table).filter(a => agents.includes(a));
+  return hit.length === 1 ? `${hit[0]} ${table[hit[0]]}` : null;
+}
+// Only Viper's screen stays up this long (Blaze and High Tide are gone in seconds), even when
+// its broken pieces make it look bent.
+function wallName(agents, w) {
+  if (w.t1 - w.t0 > 16) return agents.includes("Viper") ? "Viper Toxic Screen" : null;
+  if (w.curved) return only(agents, { Harbor: "High Tide", Phoenix: "Blaze" });
+  return P.lineFit(w.pts).len >= 110 ? only(agents, { Viper: "Toxic Screen", Harbor: "High Tide" }) : null;
+}
+
 // kind: "broadcast", "player", or nothing to work it out.
-export function analyze(input, kind) {
+export function analyze(input, kind, picked) {
   const broadcast = kind ? kind === "broadcast" : isBroadcast(input);
   // Green is always the defense on a broadcast, so any other spawn reading there is a mistake.
   const frames = broadcast ? input.map(f => f.spawn && f.spawn.side !== "def" ? { ...f, spawn: null } : f) : input;
   const rounds = findRounds(frames);
-  const icons = trackIcons(frames);
+  const agents = picked?.length ? picked : agentsIn(frames);
+  const known = agents.length >= 4;
+  const icons = trackIcons(frames, known || picked?.length ? agents : []);
   const by = (x, y) => icons.some(i => Math.hypot(i.x - x, i.y - y) < 9);
   const blocked = barriers(frames, rounds);
+  // Walls and lines are only looked for once the barriers are down: during the buy phase the
+  // barriers themselves are drawn as short team-coloured lines.
+  const live = frames.filter(f => !f.spawn && !rounds.some((r, i) => f.t >= r.start && f.t - r.start < (i ? 30 : 45)));
   const uses = [];
-  for (const s of P.trackSmokes(frames)) if (!by(s.x, s.y)) uses.push({ kind: "smoke", team: null, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
-  for (const w of P.trackWalls(frames)) {
+  for (const s of P.trackSmokes(frames)) if (!by(s.x, s.y)) uses.push({ kind: "smoke", team: null, name: known ? only(agents, SMOKES) : null, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
+  for (const w of P.trackWalls(live)) {
     const fit = P.lineFit(w.pts);
     if (blocked.some(b => Math.hypot(b.x - fit.cx, b.y - fit.cy) < 9)) continue;
-    uses.push({ kind: "wall", team: w.team, at: map(fit.cx, fit.cy), pts: w.pts.map(([x, y]) => map(x, y)), curved: w.curved, t0: w.t0, t1: w.t1 });
+    uses.push({ kind: "wall", team: w.team, name: known ? wallName(agents, w) : null, at: map(fit.cx, fit.cy), pts: w.pts.map(([x, y]) => map(x, y)), curved: w.curved, t0: w.t0, t1: w.t1 });
   }
-  for (const w of trackWires(frames, blocked)) {
+  // With no one in the game who lays a wire, a short line is a piece of a wall already counted.
+  for (const w of known && !agents.includes("Cypher") ? [] : trackWires(live, blocked)) {
     const dx = Math.cos(w.angle) * w.len / 2, dy = Math.sin(w.angle) * w.len / 2;
     uses.push({ kind: "line", team: w.team, at: map(w.x, w.y), pts: [map(w.x - dx, w.y - dy), map(w.x + dx, w.y + dy)], t0: w.t0, t1: w.t1 });
   }
-  for (const s of P.trackTrips(frames)) if (!by(s.x, s.y)) uses.push({ kind: "trip", team: s.team, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
+  for (const s of P.trackTrips(frames)) if (!by(s.x, s.y) && (!known || agents.includes("Cypher"))) uses.push({ kind: "trip", team: s.team, at: map(s.x, s.y), t0: s.t0, t1: s.t1 });
   for (const i of icons) uses.push({ kind: "device", team: i.team, at: map(i.x, i.y), name: i.name, t0: i.t0, t1: i.t1 });
   for (const u of uses) {
     let n = -1;
@@ -113,5 +147,5 @@ export function analyze(input, kind) {
     u.round = n;
     u.t = n < 0 ? u.t0 : u.t0 - rounds[n].start;
   }
-  return { broadcast, rounds, uses: uses.sort((a, b) => a.t0 - b.t0) };
+  return { broadcast, rounds, agents, uses: uses.sort((a, b) => a.t0 - b.t0) };
 }

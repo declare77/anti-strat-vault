@@ -1,7 +1,7 @@
 // VOD reads (made by ../vod/) turned into the same "uses" Scout counts for replays. Pure data.
 // A read is { id, name, map, broadcast, rounds: [{ start, side }], uses: [...] }, with every
 // position on the minimap picture (0..1).
-import { CATALOG } from "./spots.js?v=20261230b";
+import { CATALOG } from "./spots.js?v=20261230c";
 
 export const VOD_KEY = "vsb-vod-matches";
 
@@ -14,8 +14,8 @@ const SHORT = def("VOD", "short wall or trip", "wall", 250);
 const extra = new Map();
 
 function abilityFor(u) {
-  if (u.kind === "smoke") return SMOKE;
-  if (u.kind === "wall") return u.curved ? CURVED : WALL;
+  if (u.kind === "smoke" && !u.name) return SMOKE;
+  if (u.kind === "wall" && !u.name) return u.curved ? CURVED : WALL;
   if (u.kind === "line") return SHORT;
   const full = u.kind === "trip" ? "Cypher Trapwire" : u.name;
   if (!full) return null;

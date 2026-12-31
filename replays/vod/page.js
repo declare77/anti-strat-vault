@@ -1,10 +1,10 @@
 // The test page: get frames (video file, shared tab or screenshots), find the still minimap,
 // read it, and count usual spots over every VOD kept in this browser.
-import * as P from "./parse.js?v=20261230b";
-import * as F from "./find.js?v=20261230b";
-import * as E from "./events.js?v=20261230b";
-import * as ICONS from "./icons.js?v=20261230b";
-import { cluster } from "../js/spots.js?v=20261230b";
+import * as P from "./parse.js?v=20261230c";
+import * as F from "./find.js?v=20261230c";
+import * as E from "./events.js?v=20261230c";
+import * as ICONS from "./icons.js?v=20261230c";
+import { cluster } from "../js/spots.js?v=20261230c";
 
 const $ = id => document.getElementById(id);
 // Opened from Scout: no results of its own, just hand back what was read.
@@ -148,7 +148,8 @@ async function locate(px, last) {
 }
 
 let loading = null;
-const iconModel = () => loading ||= fetch("icons/model.bin?v=20261230b").then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(ICONS.setModel).catch(e => { loading = null; throw e; });
+const weights = name => fetch(`icons/${name}.bin?v=20261230c`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+const iconModel = () => loading ||= Promise.all([weights("model").then(ICONS.setModel), weights("faces").then(ICONS.setFaces)]).catch(e => { loading = null; throw e; });
 
 $("stopBtn").onclick = () => stop = true;
 $("readBtn").addEventListener("click", async () => {
@@ -174,7 +175,7 @@ $("readBtn").addEventListener("click", async () => {
     missed = 0;
     const flat = F.straighten(px, fit);
     preview(flat);
-    frames.push({ t, spawn: E.atSpawn(flat, models[fit.name]), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot, agents: [...$("agents").querySelectorAll(":checked")].map(c => c.value) }) });
+    frames.push({ t, spawn: E.atSpawn(flat, models[fit.name]), ...P.readFrame(flat, models[fit.name], { ...F.CANON, name: fit.name, rot: fit.rot }) });
   };
   try {
     if (source.kind === "shots") {
@@ -203,10 +204,10 @@ $("readBtn").addEventListener("click", async () => {
   }
   $("readBtn").disabled = false; $("stopBtn").classList.add("hide");
   if (!frames.length) { $("status").textContent = "No still minimap found. It has to stay put (not spin or follow the player) and not be covered."; return; }
-  const read = E.analyze(frames, $("kind").value);
+  const read = E.analyze(frames, $("kind").value, [...$("agents").querySelectorAll(":checked")].map(c => c.value));
   const id = Date.now();
   const kept = keep({ id, name: label, map: fit.name, frames: frames.length, broadcast: read.broadcast, rounds: read.rounds, uses: read.uses });
-  $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found. ` + (read.broadcast ? "Read as a broadcast: green is defense, red is attack." : "Read as a player's screen: green is their team.") + (skipped ? ` ${skipped} frames had no minimap.` : "");
+  $("status").textContent = `Done: ${frames.length} frames, ${read.rounds.length} round${read.rounds.length === 1 ? "" : "s"}, ${read.uses.length} things found. ` + (read.agents.length ? `Agents seen: ${read.agents.join(", ")}. ` : "") + (read.broadcast ? "Read as a broadcast: green is defense, red is attack." : "Read as a player's screen: green is their team.") + (skipped ? ` ${skipped} frames had no minimap.` : "");
   view.map = fit.name; show();
   if (embed && !read.rounds.length) $("status").textContent = "No rounds found in that clip. Start it from a buy phase and include at least one full round.";
   else if (kept) tellScout(id);
@@ -223,14 +224,14 @@ function save() {
   catch { $("status").textContent = "This browser is out of space. Remove an older VOD."; return false; }
 }
 function keep(match) { matches.push(match); return save(); }
-// One map already read, so the results can be seen without a video.
+// Two maps already read, so the results can be seen without a video.
 $("exampleBtn").onclick = async () => {
-  const res = await fetch("example-corrode.json?v=20261230b");
+  const res = await fetch("example-corrode.json?v=20261230c");
   if (!res.ok) { alert("Couldn't load the example."); return; }
-  const m = await res.json();
-  matches = matches.filter(x => x.id !== m.id);
-  view.map = m.map; view.side = ""; view.off.clear();
-  if (keep(m)) tellScout(m.id);
+  const list = [].concat(await res.json());
+  matches = matches.filter(x => !list.some(m => m.id === x.id));
+  view.map = list[0].map; view.side = ""; view.off.clear();
+  if (list.map(keep).every(Boolean)) tellScout(list[0].id);
   show(); $("results").scrollIntoView({ behavior: "smooth" });
 };
 
@@ -255,8 +256,8 @@ function collect() {
   }
   const kinds = new Map();
   for (const u of uses) {
-    const id = u.kind === "device" ? `device:${u.name}` : u.kind === "wall" && u.curved ? "wall:curved" : u.kind;
-    if (!kinds.has(id)) kinds.set(id, { id, kind: u.kind, name: u.kind === "device" ? u.name : id === "wall:curved" ? "Curved wall" : KIND[u.kind], uses: [] });
+    const id = u.name ? `${u.kind}:${u.name}` : u.kind === "wall" && u.curved ? "wall:curved" : u.kind;
+    if (!kinds.has(id)) kinds.set(id, { id, kind: u.kind, name: u.name || (id === "wall:curved" ? "Curved wall" : KIND[u.kind]), uses: [] });
     kinds.get(id).uses.push(u);
   }
   const spots = [];
@@ -268,7 +269,7 @@ function collect() {
 // The game's own picture of the ability, ringed in the team's colour.
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const arts = {};
-const artOf = name => arts[name] ||= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `icons/${slug(name)}.png`; });
+const artOf = name => arts[name] ||= new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `../img/ability/${slug(name)}.png`; });
 function official(name, team) {
   const c = document.createElement("canvas"); c.width = c.height = 64; c.className = "icon";
   const g = c.getContext("2d");
@@ -314,7 +315,7 @@ function show() {
     c.type = "checkbox"; c.checked = !view.off.has(k.id);
     c.onchange = () => { c.checked ? view.off.delete(k.id) : view.off.add(k.id); show(); };
     l.append(c);
-    if (k.kind === "device") l.append(official(k.name, null));
+    if (k.kind === "device" || k.uses[0].name) l.append(official(k.uses[0].name || k.name, null));
     l.append(el("span", "", `${k.name} (${k.uses.length})`));
     return l;
   }));

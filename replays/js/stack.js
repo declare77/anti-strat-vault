@@ -1,11 +1,11 @@
 // Stacked rounds: every round from several matches on one map, played on one clock, so a
 // team's habits show up (where they stand, what utility they use). Everything stays in this
 // browser; nothing about the replays is sent anywhere.
-import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261230b";
-import { findMap, agentIcons } from "./assets.js?v=20261230b";
-import { gzip, gunzip } from "./library.js?v=20261230b";
-import { CATALOG, summarize } from "./spots.js?v=20261230b";
-import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261230b";
+import { normalize, stateAt, trail, isDead, buyEnd, weaponAt, placedAt, placedStyle, placedAbility, placedPos, placedArt, wallRuns, wallGroup, WALL_GAP } from "./replay.js?v=20261230c";
+import { findMap, agentIcons } from "./assets.js?v=20261230c";
+import { gzip, gunzip } from "./library.js?v=20261230c";
+import { CATALOG, summarize, iconOf } from "./spots.js?v=20261230c";
+import { VOD_KEY, vodSide, toGameFrom } from "./vodspots.js?v=20261230c";
 
 const MAX_MATCHES = 20;
 const FROM = -15, TO = 100; // seconds around the end of the buy phase
@@ -79,7 +79,7 @@ export function makeStack({ read, watch, onChange, toast }) {
     x.onclick = closeReader;
     bar.append(title, x);
     const f = document.createElement("iframe");
-    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261230b";
+    f.setAttribute("allow", "display-capture"); f.title = "VOD reader"; f.src = "vod/index.html?embed=1&v=20261230c";
     box.append(bar, f);
     document.body.appendChild(box);
   }
@@ -275,6 +275,29 @@ export function makeStack({ read, watch, onChange, toast }) {
   const pc = s => Math.round(s.pct * 100) + "%";
   const hex = v => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
 
+  // Ability pictures, loaded once; the map redraws when one arrives.
+  const arts = new Map();
+  function artFor(def) {
+    const src = iconOf(def);
+    if (!src) return null;
+    let img = arts.get(src);
+    if (!img) { arts.set(src, img = new Image()); img.onload = () => { dirty = true; }; img.src = src; }
+    return img.complete && img.naturalWidth ? img : null;
+  }
+  // A dark badge ringed in the ability's colour, with its picture on it.
+  function badge(def, x, y, r, col, alpha) {
+    const img = artFor(def);
+    ctx.fillStyle = "#0b1118" + hex(0.92 * alpha); ctx.strokeStyle = col + hex(alpha); ctx.lineWidth = 0.0024 * S;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+    if (img) { ctx.globalAlpha = alpha; ctx.drawImage(img, x - r * 0.7, y - r * 0.7, r * 1.4, r * 1.4); ctx.globalAlpha = 1; }
+  }
+  function iconTag(def) {
+    const src = iconOf(def);
+    if (!src) return null;
+    const i = new Image(); i.src = src; i.alt = ""; i.className = "ab-ico";
+    return i;
+  }
+
   function drawSpots() {
     hits = [];
     const data = spotsNow().filter(a => F.picks.has(a.def.id));
@@ -293,6 +316,7 @@ export function makeStack({ read, watch, onChange, toast }) {
           ctx.lineWidth = 0.0025 * S; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.stroke();
           ctx.fillStyle = col + hex(0.9 * k);
           for (const u of s.uses) { const [a1, b1] = px(u.x, u.y); ctx.beginPath(); ctx.arc(a1, b1, 0.0028 * S, 0, 7); ctx.fill(); }
+          if (iconOf(a.def)) badge(a.def, x, y, 0.0125 * S, col, k);
           top = y - rr * 0.5; hitR = Math.max(rr, hitR);
         } else if (s.rep.cloud) {
           ctx.fillStyle = col + hex(0.8 * k);
@@ -303,13 +327,13 @@ export function makeStack({ read, watch, onChange, toast }) {
           ctx.strokeStyle = col + hex(k); ctx.lineWidth = (0.0035 + 0.004 * s.pct) * S;
           for (const line of s.rep.lines) path(line);
           if (kind === "wire") for (const q of s.rep.lines[0]) { const [a1, b1] = px(q[0], q[1]); ctx.fillStyle = col + hex(k); ctx.beginPath(); ctx.arc(a1, b1, 0.0045 * S, 0, 7); ctx.fill(); }
+          if (iconOf(a.def)) { const d = (0.011 + 0.004 * s.pct) * S; badge(a.def, x, y, d, col, k); top = y - d; hitR = Math.max(d, hitR); }
         } else {
           ctx.fillStyle = col + hex(0.55 * k);
           for (const u of s.uses) { const [a1, b1] = px(u.x, u.y); ctx.beginPath(); ctx.arc(a1, b1, 0.0032 * S, 0, 7); ctx.fill(); }
-          const d = (0.0065 + 0.008 * s.pct) * S;
-          ctx.fillStyle = col + hex(k); ctx.strokeStyle = "#0b1118" + hex(k); ctx.lineWidth = 0.002 * S;
-          ctx.beginPath(); ctx.arc(x, y, d, 0, 7); ctx.fill(); ctx.stroke();
-          top = y - d;
+          const d = (0.011 + 0.006 * s.pct) * S;
+          badge(a.def, x, y, d, col, k);
+          top = y - d; hitR = Math.max(d, hitR);
         }
         hits.push({ x, y, r: hitR, ab: a.def.id, i });
         if (on && (n < 6 || focus)) labels.push({ x, y: top, col, text: pc(s), rank: n, ab: a.def.id, i });
@@ -382,7 +406,9 @@ export function makeStack({ read, watch, onChange, toast }) {
     if (!data.length) box.appendChild(el("p", "sl-note", F.picks.size ? `Nothing found for that on ${side} with these filters.` : "Pick an ability to see where it usually goes."));
     for (const a of data) {
       const head = el("div", "sl-head"); head.style.setProperty("--c", abColors.get(a.def.id));
-      head.appendChild(el("b", "", `${a.def.agent} ${a.def.name}`));
+      const title = el("b", "", `${a.def.agent} ${a.def.name}`), ico = iconTag(a.def);
+      if (ico) title.prepend(ico);
+      head.appendChild(title);
       head.appendChild(el("span", "", a.def.agent === "VOD" ? `seen in ${a.used} of ${a.of} rounds` : `used in ${a.used} of ${a.of} ${side} rounds with ${a.def.agent}`));
       box.appendChild(head);
       const list = visible(a);
@@ -421,6 +447,8 @@ export function makeStack({ read, watch, onChange, toast }) {
       for (const d of defs) {
         const b = document.createElement("button"); b.type = "button"; b.className = "chip" + (F.picks.has(d.id) ? " on" : "") + (have.has(d.id) ? "" : " none");
         b.style.setProperty("--c", abColors.get(d.id)); b.textContent = d.name; b.setAttribute("aria-pressed", F.picks.has(d.id));
+        const ico = iconTag(d);
+        if (ico) b.prepend(ico);
         b.onclick = () => { F.picks.has(d.id) ? F.picks.delete(d.id) : F.picks.add(d.id); redraw(); };
         chips.appendChild(b);
       }

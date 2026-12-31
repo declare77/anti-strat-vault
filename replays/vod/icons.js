@@ -1,18 +1,24 @@
-// Which ability an icon on the minimap is, or none at all (an agent's face, a bit of wall). A small
-// network trained on the game's own ability art drawn the way the broadcast minimap shows it, over
-// real minimap backgrounds. Plain arrays, so it runs anywhere without a library.
+// Two small networks, trained on the game's own art drawn the way the minimap shows it, over real
+// minimap backgrounds: which ability an icon on the minimap is (or none at all), and which agent a
+// player's portrait is. Plain arrays, so it runs anywhere without a library.
 export const SIZE = 24;
-export const NAMES = ["", "Brimstone Stim Beacon", "Chamber Trademark", "Chamber Rendezvous", "Cypher Trapwire", "Cypher Cyber Cage", "Cypher Spycam", "Deadlock GravNet", "Deadlock Sonic Sensor", "Fade Prowler", "Fade Haunt", "Fade Seize", "Gekko Wingman", "Gekko Dizzy", "Gekko Mosh Pit", "Gekko Thrash", "Harbor Storm Surge", "Hush Displacement", "Hush Flow", "KAY/O ZERO/point", "Killjoy Alarmbot", "Killjoy Turret", "Killjoy Nanoswarm", "Killjoy Lockdown", "Miks M-pulse", "Raze Boom Bot", "Skye Trailblazer", "Skye Seekers", "Sova Recon Bolt", "Sova Owl Drone", "Tejo Stealth Drone", "Veto Interceptor", "Veto Chokehold", "Veto Crosscut", "Viper Snake Bite", "Vyse Arc Rose", "Vyse Razorvine", "Vyse Shear", "Waylay Refract", "Yoru Gatecrash", "Yoru Fakeout"];
+export const NAMES = ["", "Astra Nova Pulse", "Astra Nebula", "Astra Gravity Well", "Breach Aftershock", "Breach Fault Line", "Breach Rolling Thunder", "Brimstone Stim Beacon", "Brimstone Incendiary", "Brimstone Orbital Strike", "Chamber Trademark", "Chamber Rendezvous", "Clove Meddle", "Cypher Trapwire", "Cypher Cyber Cage", "Cypher Spycam", "Deadlock GravNet", "Deadlock Sonic Sensor", "Deadlock Barrier Mesh", "Fade Prowler", "Fade Haunt", "Fade Seize", "Gekko Wingman", "Gekko Dizzy", "Gekko Mosh Pit", "Gekko Thrash", "Harbor Storm Surge", "Hush Displacement", "Hush Flow", "Iso Contingency", "KAY/O FRAG/ment", "KAY/O ZERO/point", "KAY/O NULL/cmd", "Killjoy Alarmbot", "Killjoy Turret", "Killjoy Nanoswarm", "Killjoy Lockdown", "Miks M-pulse", "Neon Relay Bolt", "Phoenix Hot Hands", "Phoenix Run it Back", "Raze Blast Pack", "Raze Paint Shells", "Raze Boom Bot", "Reyna Leer", "Sage Slow Orb", "Skye Trailblazer", "Skye Guiding Light", "Skye Seekers", "Sova Recon Bolt", "Sova Shock Bolt", "Sova Owl Drone", "Tejo Stealth Drone", "Tejo Special Delivery", "Tejo Guided Salvo", "Veto Interceptor", "Veto Chokehold", "Veto Crosscut", "Viper Snake Bite", "Viper Poison Cloud", "Vyse Arc Rose", "Vyse Razorvine", "Vyse Shear", "Waylay Refract", "Waylay Saturate", "Yoru Gatecrash", "Yoru Fakeout"];
 
-let net = null;
-const SHAPES = [[24, 3, 3, 3], [24], [48, 24, 3, 3], [48], [96, 48, 3, 3], [96], [128, 864], [128], [NAMES.length, 128], [NAMES.length]];
-export function setModel(buffer) {
+export const AGENTS = ["", "Astra", "Breach", "Brimstone", "Chamber", "Clove", "Cypher", "Deadlock", "Fade", "Gekko", "Harbor", "Hush", "Iso", "Jett", "KAY/O", "Killjoy", "Miks", "Neon", "Omen", "Phoenix", "Raze", "Reyna", "Sage", "Skye", "Sova", "Tejo", "Veto", "Viper", "Vyse", "Waylay", "Yoru"];
+
+const shapes = n => [[24, 3, 3, 3], [24], [48, 24, 3, 3], [48], [96, 48, 3, 3], [96], [128, 864], [128], [n, 128], [n]];
+function weights(buffer, n) {
   const all = new Float32Array(buffer);
   let at = 0;
-  net = SHAPES.map(s => all.subarray(at, at += s.reduce((a, b) => a * b, 1)));
-  if (at !== all.length) throw new Error("icon model is the wrong size");
+  const net = shapes(n).map(s => all.subarray(at, at += s.reduce((a, b) => a * b, 1)));
+  if (at !== all.length) throw new Error("reader model is the wrong size");
+  return net;
 }
-export const ready = () => !!net;
+let icons = null, faces = null;
+export const setModel = buffer => { icons = weights(buffer, NAMES.length); };
+export const setFaces = buffer => { faces = weights(buffer, AGENTS.length); };
+export const ready = () => !!icons;
+export const facesReady = () => !!faces;
 
 // 3x3 convolution (zero padded), ReLU, then 2x2 max pooling.
 function layer(input, ci, n, weights, bias) {
@@ -41,8 +47,8 @@ function dense(input, weights, bias) {
   return out;
 }
 
-// patch: SIZE x SIZE RGB bytes, upright. Returns a chance for every entry of NAMES ([0] is "none").
-export function classify(patch) {
+// patch: SIZE x SIZE RGB bytes, upright. Returns a chance for every output of the network.
+function run(net, patch) {
   const x = new Float32Array(3 * SIZE * SIZE);
   for (let i = 0; i < SIZE * SIZE; i++) for (let c = 0; c < 3; c++) x[c * SIZE * SIZE + i] = (patch[i * 3 + c] / 255 - 0.45) * 4;
   let h = layer(x, 3, 24, net[0], net[1]);
@@ -53,3 +59,6 @@ export function classify(patch) {
   const top = Math.max(...z), e = z.map(v => Math.exp(v - top)), sum = e.reduce((a, b) => a + b, 0);
   return e.map(v => v / sum);
 }
+// A chance for every entry of NAMES ([0] is "none"), and of AGENTS for a player's portrait.
+export const classify = patch => run(icons, patch);
+export const face = patch => run(faces, patch);
